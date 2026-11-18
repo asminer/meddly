@@ -33,7 +33,7 @@
 #include "meddly/operators.h"
 
 // #define DEBUG_FORLISTS
-// #define DEBUG_TILES
+#define DEBUG_TILES
 
 // ******************************************************************
 // *                     unpacked_lists  struct                     *
