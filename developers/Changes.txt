@@ -150,7 +150,12 @@ rsgen_model:
 
 ==========
 
-    * Get TC working and test
+    * pre/post image on relations (e.g. transitive closure)
+        states only
+
+    * should then work with traditional, frontier algos
+
+    * test program for TC
 
     * saturation 2 monolithic relation
         'saturate after' but on diagonal

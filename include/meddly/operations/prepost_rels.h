@@ -19,15 +19,7 @@
 #ifndef MEDDLY_PREPOST_RELS_H
 #define MEDDLY_PREPOST_RELS_H
 
-namespace MEDDLY {
-    class forest;
-    class binary_operation;
-
-    /// The 'transitive closure postimage' operation builder.
-    binary_operation* TC_POST_IMAGE(forest* a, forest* b, forest* c);
-    void TC_POST_IMAGE_init();
-    void TC_POST_IMAGE_done();
-}
+// TBD
 
 #endif
 

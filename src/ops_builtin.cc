@@ -55,8 +55,7 @@ namespace MEDDLY {
 
 #include "meddly/operations/cross.h"
 #include "meddly/operations/prepostplus.h"
-#include "meddly/operations/prepost_sets.h"
-#include "meddly/operations/prepost_rels.h"
+#include "meddly/operations/prepost.h"
 #include "meddly/operations/reach_trad.h"
 #include "meddly/operations/vect_matr.h"
 #include "meddly/operations/mm_mult.h"
