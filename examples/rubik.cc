@@ -19,57 +19,10 @@
 /*
     Another Rubik's cube model.
 
-    We assume the cube is oriented with its center at
-    the origin of an x,y,z coordinate system with
-        Up face having +z normal vector (usually white)
-        Down face having -z normal vector (usually yellow)
-        Front face having +x normal vector (usually blue)
-        Back face having -x normal vector (usually green)
-        Right face having +y normal vector (usually orange)
-        Left face having -y normal vector (usually red)
-    The entire cube is never rotated or moved.
+    TBD on encoding.
 
-    We name positions and pieces the same way,
-    with color pairs (for edge pieces) or color triples (for corners).
-    For the triples, the order is given by the faces read off
-    in x,y,z normal vector order, while the cube is oriented so that
-    the piece is in the +x,+y,+z orthant.
-
-    There are two parts of the state. One is, which pieces are where.
-    The second is, the orientation of each piece.
-
-    For which pieces are where, we consider two different encodings.
-        * position based: for each position, which piece is there
-        * piece based   : for each piece, where is it
-
-    Orientations are x, y, z,
-        indicating which vector is normal to the first color
-        in the piece name.
-
-
-    Corner pieces and solved orientations:
-        ULF, z
-        UFR, z
-        URB, z
-        UBL, z
-        DLB, z
-        DBR, z
-        DRF, z
-        DFL, z
-
-    Edge pieces and solved orientations:
-        UL, z
-        UF, z
-        UR, z
-        UB, z
-        RB, y
-        RF, y
-        LB, y
-        LF, y
-        DL, z
-        DF, z
-        DR, z
-        DB, z
+    Corner pieces are named viewing the cube with either UP or DOWN
+    on top, and rotated so that the piece is closest.
 
     Moves are named by the face name as looking directly at the face.
     Names are
@@ -79,7 +32,7 @@
     etc.
 
     Up rotations:
-        cycle pieces appropriately in positions ULF, UFR, URB, UBL
+        cycle pieces appropriately in positions UFL, URF, UBR, ULB
         cycle pieces appropriately in positions UL, UF, UR, UB
         all orientations:
             x -> y
@@ -88,7 +41,7 @@
         (no change for U2)
 
     Right rotations:
-        cycle pieces appropriately in positions UFR, URB, DBR, DRF
+        cycle pieces appropriately in positions URF, UBR, DRB, DFR
         cycle pieces appropriately in positions UR, RB, RF, DR
         all orientations:
             x -> z
@@ -97,7 +50,7 @@
         (no change for R2)
 
     Front rotations:
-        cycle pieces appropriately in positions ULF, UFR, DRF, DFL
+        cycle pieces appropriately in positions UFL, URF, DFR, DLF
         cycle pieces appropriately in positions UF, RF, LF, DF
         all orientations:
             x -> x
@@ -114,37 +67,6 @@
 
 using namespace MEDDLY;
 
-/*
-    Corner piece names
-*/
-/*
-const unsigned ULF_piece = 0;
-const unsigned UFR_piece = 1;
-const unsigned URB_piece = 2;
-const unsigned UBL_piece = 3;
-const unsigned DLB_piece = 4;
-const unsigned DBR_piece = 5;
-const unsigned DRF_piece = 6;
-const unsigned DFL_piece = 7;
-*/
-
-/*
-    Edge piece names
-*/
-/*
-const unsigned UL_piece = 0;
-const unsigned UF_piece = 1;
-const unsigned UR_piece = 2;
-const unsigned UB_piece = 3;
-const unsigned RB_piece = 4;
-const unsigned RF_piece = 5;
-const unsigned LB_piece = 6;
-const unsigned LF_piece = 7;
-const unsigned DL_piece = 8;
-const unsigned DF_piece = 9;
-const unsigned DR_piece = 10;
-const unsigned DB_piece = 11;
-*/
 
 /*
     Variable names.
@@ -152,14 +74,14 @@ const unsigned DB_piece = 11;
     A level of 0 means that variable is unused in the model
     (e.g., 2x2 cubes, or disabling features).
 */
-const unsigned var_ULF_piece    = 0;
-const unsigned var_UFR_piece    = 1;
-const unsigned var_URB_piece    = 2;
-const unsigned var_UBL_piece    = 3;
-const unsigned var_DLB_piece    = 4;
-const unsigned var_DBR_piece    = 5;
-const unsigned var_DRF_piece    = 6;
-const unsigned var_DFL_piece    = 7;
+const unsigned var_UFL_piece    = 0;
+const unsigned var_URF_piece    = 1;
+const unsigned var_UBR_piece    = 2;
+const unsigned var_ULB_piece    = 3;
+const unsigned var_DBL_piece    = 4;
+const unsigned var_DRB_piece    = 5;
+const unsigned var_DFR_piece    = 6;
+const unsigned var_DLF_piece    = 7;
 const unsigned var_UL_piece     = 8;
 const unsigned var_UF_piece     = 9;
 const unsigned var_UR_piece     = 10;
@@ -172,14 +94,14 @@ const unsigned var_DL_piece     = 16;
 const unsigned var_DF_piece     = 17;
 const unsigned var_DR_piece     = 18;
 const unsigned var_DB_piece     = 19;
-const unsigned var_ULF_orient   = 20;
-const unsigned var_UFR_orient   = 21;
-const unsigned var_URB_orient   = 22;
-const unsigned var_UBL_orient   = 23;
-const unsigned var_DLB_orient   = 24;
-const unsigned var_DBR_orient   = 25;
-const unsigned var_DRF_orient   = 26;
-const unsigned var_DFL_orient   = 27;
+const unsigned var_UFL_orient   = 20;
+const unsigned var_URF_orient   = 21;
+const unsigned var_UBR_orient   = 22;
+const unsigned var_ULB_orient   = 23;
+const unsigned var_DBL_orient   = 24;
+const unsigned var_DRB_orient   = 25;
+const unsigned var_DFR_orient   = 26;
+const unsigned var_DLF_orient   = 27;
 const unsigned var_UL_orient    = 28;
 const unsigned var_UF_orient    = 29;
 const unsigned var_UR_orient    = 30;
@@ -193,19 +115,76 @@ const unsigned var_DF_orient    = 37;
 const unsigned var_DR_orient    = 38;
 const unsigned var_DB_orient    = 39;
 
+/*
+    Piece/variable names.
+    Corner names are in "clockwise" order
+    if the cube is rotated so that the corner is closest
+    with up/down on top.
+ */
+const char* const var_names[] = {
+    "UFL",      "URF",      "UBR",      "ULB",
+    "DBL",      "DRB",      "DFR",      "DLF",
+    "UL",       "UF",       "UR",       "UB",
+    "RB",       "RF",       "LB",       "LF",
+    "DL",       "DF",       "DR",       "DB",
+    "orUFL",    "orURF",    "orUBR",    "orULB",
+    "orDBL",    "orDRB",    "orDFR",    "orDLF",
+    "orUL",     "orUF",     "orUR",     "orUB",
+    "orRB",     "orRF",     "orLB",     "orLF",
+    "orDL",     "orDF",     "orDR",     "orDB"
+};
+
+/*
+    How do positions map to tile positions (for I/O)
+
+                   | 0 : 1 : 2 |
+                   | 3 :+Uz: 5 |
+                   | 6 : 7 : 8 |
+       | 9 : 10: 11| 18: 19: 20| 27: 28: 29| 36: 37: 38|
+       | 12:-Ly: 14| 21:+Fx: 23| 30:+Ry: 32| 39:-Bx: 41|
+       | 15: 16: 17| 24: 25: 26| 33: 34: 35| 42: 43: 44|
+                   | 45: 46: 47|
+                   | 48:-Dz: 50|
+                   | 51: 52: 53|
+
+    Should be in the order of the names.
+*/
+const int tile_pos[20][3] = {
+    { 6, 18, 11},   // UFL
+    { 8, 27, 20},   // URF
+    { 2, 36, 29},   // UBR
+    { 0,  9, 38},   // ULB
+    {51, 44, 15},   // DBL
+    {53, 35, 42},   // DRB
+    {47, 26, 33},   // DFR
+    {45, 17, 24},   // DLF
+
+    { 3, 10, -1},   // UL
+    { 7, 19, -1},   // UF
+    { 5, 28, -1},   // UR
+    { 1, 37, -1},   // UB
+    {32, 39, -1},   // RB
+    {30, 23, -1},   // RF
+    {12, 41, -1},   // LB
+    {14, 21, -1},   // LF
+    {48, 16, -1},   // DL
+    {46, 25, -1},   // DF
+    {50, 34, -1},   // DR
+    {52, 43, -1}    // DB
+};
 
 //
 // Which level does each variable (using global naming above) belong to
 //
 static const unsigned old_order[] = {
-     6,     // ULF_piece
-     4,     // UFR_piece
-     2,     // URB_piece
-     8,     // UBL_piece
-    14,     // DLB_piece
-    12,     // DBR_piece
-    10,     // DRF_piece
-    18,     // DFL_piece
+     6,     // UFL_piece
+     4,     // URF_piece
+     2,     // UBR_piece
+     8,     // ULB_piece
+    14,     // DBL_piece
+    12,     // DRB_piece
+    10,     // DFR_piece
+    18,     // DLF_piece
 
     16,     // UL_piece
     22,     // UF_piece
@@ -220,14 +199,14 @@ static const unsigned old_order[] = {
     38,     // DR_piece
     40,     // DB_piece
 
-     5,     // ULF_orient
-     3,     // UFR_orient
-     1,     // URB_orient
-     7,     // UBL_orient
-    13,     // DLB_orient
-    11,     // DBR_orient
-     9,     // DRF_orient
-    17,     // DFL_orient
+     5,     // UFL_orient
+     3,     // URF_orient
+     1,     // UBR_orient
+     7,     // ULB_orient
+    13,     // DBL_orient
+    11,     // DRB_orient
+     9,     // DFR_orient
+    17,     // DLF_orient
 
     15,     // UL_orient
     21,     // UF_orient
@@ -286,6 +265,8 @@ class rubik : public rsgen_model {
 
 
                 inline int reorient(int v) const {
+                    return v;
+                    /*
                     switch (face_axis) {
                         case 'x':
                             return (0==v) ? 0 : 3-v;    // swap 2,3
@@ -299,6 +280,7 @@ class rubik : public rsgen_model {
                         default:
                             assert(false);
                     }
+                    */
                 }
 
         };  // class rotate
@@ -361,15 +343,6 @@ class rubik : public rsgen_model {
         inline bool encode_orientation() const {
             return ('p' != encode);
         }
-
-        void pieces_to_tiles(const MEDDLY::minterm &mt,
-                std::vector <char> &tiles) const;
-
-        void orientations_to_tiles(const MEDDLY::minterm &mt,
-                std::vector <char> &tiles) const;
-
-        void both_to_tiles(const MEDDLY::minterm &mt,
-                std::vector <char> &tiles) const;
 
     private:
         std::vector <int> varorder;
@@ -526,15 +499,15 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
     switch (face) {
         case 'U':
             // corner pieces
-            cpA = order[var_ULF_piece];
-            cpB = order[var_UBL_piece];
-            cpC = order[var_URB_piece];
-            cpD = order[var_UFR_piece];
+            cpA = order[var_UFL_piece];
+            cpB = order[var_ULB_piece];
+            cpC = order[var_UBR_piece];
+            cpD = order[var_URF_piece];
             // corner orientations
-            coA = order[var_ULF_orient];
-            coB = order[var_UBL_orient];
-            coC = order[var_URB_orient];
-            coD = order[var_UFR_orient];
+            coA = order[var_UFL_orient];
+            coB = order[var_ULB_orient];
+            coC = order[var_UBR_orient];
+            coD = order[var_URF_orient];
             // edge pieces
             epA = order[var_UL_piece];
             epB = order[var_UB_piece];
@@ -549,15 +522,15 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
 
         case 'D':
             // corner pieces
-            cpA = order[var_DFL_piece];
-            cpB = order[var_DRF_piece];
-            cpC = order[var_DBR_piece];
-            cpD = order[var_DLB_piece];
+            cpA = order[var_DLF_piece];
+            cpB = order[var_DFR_piece];
+            cpC = order[var_DRB_piece];
+            cpD = order[var_DBL_piece];
             // corner orientations
-            coA = order[var_DFL_orient];
-            coB = order[var_DRF_orient];
-            coC = order[var_DBR_orient];
-            coD = order[var_DLB_orient];
+            coA = order[var_DLF_orient];
+            coB = order[var_DFR_orient];
+            coC = order[var_DRB_orient];
+            coD = order[var_DBL_orient];
             // edge pieces
             epA = order[var_DL_piece];
             epB = order[var_DF_piece];
@@ -572,15 +545,15 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
 
         case 'R':
             // corner pieces
-            cpA = order[var_UFR_piece];
-            cpB = order[var_URB_piece];
-            cpC = order[var_DBR_piece];
-            cpD = order[var_DRF_piece];
+            cpA = order[var_URF_piece];
+            cpB = order[var_UBR_piece];
+            cpC = order[var_DRB_piece];
+            cpD = order[var_DFR_piece];
             // corner orientations
-            coA = order[var_UFR_orient];
-            coB = order[var_URB_orient];
-            coC = order[var_DBR_orient];
-            coD = order[var_DRF_orient];
+            coA = order[var_URF_orient];
+            coB = order[var_UBR_orient];
+            coC = order[var_DRB_orient];
+            coD = order[var_DFR_orient];
             // edge pieces
             epA = order[var_UR_piece];
             epB = order[var_RB_piece];
@@ -595,15 +568,15 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
 
         case 'L':
             // corner pieces
-            cpA = order[var_ULF_piece];
-            cpB = order[var_DFL_piece];
-            cpC = order[var_DLB_piece];
-            cpD = order[var_UBL_piece];
+            cpA = order[var_UFL_piece];
+            cpB = order[var_DLF_piece];
+            cpC = order[var_DBL_piece];
+            cpD = order[var_ULB_piece];
             // corner orientations
-            coA = order[var_ULF_orient];
-            coB = order[var_DFL_orient];
-            coC = order[var_DLB_orient];
-            coD = order[var_UBL_orient];
+            coA = order[var_UFL_orient];
+            coB = order[var_DLF_orient];
+            coC = order[var_DBL_orient];
+            coD = order[var_ULB_orient];
             // edge pieces
             epA = order[var_UL_piece];
             epB = order[var_LF_piece];
@@ -618,15 +591,15 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
 
         case 'F':
             // corner pieces
-            cpA = order[var_UFR_piece];
-            cpB = order[var_DRF_piece];
-            cpC = order[var_DFL_piece];
-            cpD = order[var_ULF_piece];
+            cpA = order[var_URF_piece];
+            cpB = order[var_DFR_piece];
+            cpC = order[var_DLF_piece];
+            cpD = order[var_UFL_piece];
             // corner orientations
-            coA = order[var_UFR_orient];
-            coB = order[var_DRF_orient];
-            coC = order[var_DFL_orient];
-            coD = order[var_ULF_orient];
+            coA = order[var_URF_orient];
+            coB = order[var_DFR_orient];
+            coC = order[var_DLF_orient];
+            coD = order[var_UFL_orient];
             // edge pieces
             epA = order[var_UF_piece];
             epB = order[var_RF_piece];
@@ -641,15 +614,15 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
 
         case 'B':
             // corner pieces
-            cpA = order[var_URB_piece];
-            cpB = order[var_UBL_piece];
-            cpC = order[var_DLB_piece];
-            cpD = order[var_DBR_piece];
+            cpA = order[var_UBR_piece];
+            cpB = order[var_ULB_piece];
+            cpC = order[var_DBL_piece];
+            cpD = order[var_DRB_piece];
             // corner orientations
-            coA = order[var_URB_orient];
-            coB = order[var_UBL_orient];
-            coC = order[var_DLB_orient];
-            coD = order[var_DBR_orient];
+            coA = order[var_UBR_orient];
+            coB = order[var_ULB_orient];
+            coC = order[var_DBL_orient];
+            coD = order[var_DRB_orient];
             // edge pieces
             epA = order[var_UB_piece];
             epB = order[var_LB_piece];
@@ -925,51 +898,27 @@ bool rubik::build_model(MEDDLY::output &out)
         allvars[i] = nullptr;
     }
     if (encode_piece()) {
-        makevar(allvars, var_ULF_piece, "ULF", 8);
-        makevar(allvars, var_UFR_piece, "UFR", 8);
-        makevar(allvars, var_URB_piece, "URB", 8);
-        makevar(allvars, var_UBL_piece, "UBL", 8);
-        makevar(allvars, var_DLB_piece, "DLB", 8);
-        makevar(allvars, var_DBR_piece, "DBR", 8);
-        makevar(allvars, var_DRF_piece, "DRF", 8);
-        makevar(allvars, var_DFL_piece, "DFL", 8);
+        // corner pieces
+        for (unsigned i=0; i<8; i++) {
+            makevar(allvars, i, var_names[i], 8);
+        }
         if ('3' == size) {
-            makevar(allvars, var_UL_piece, "UL", 12);
-            makevar(allvars, var_UF_piece, "UF", 12);
-            makevar(allvars, var_UR_piece, "UR", 12);
-            makevar(allvars, var_UB_piece, "UB", 12);
-            makevar(allvars, var_RB_piece, "RB", 12);
-            makevar(allvars, var_RF_piece, "RF", 12);
-            makevar(allvars, var_LB_piece, "LB", 12);
-            makevar(allvars, var_LF_piece, "LF", 12);
-            makevar(allvars, var_DL_piece, "DL", 12);
-            makevar(allvars, var_DF_piece, "DF", 12);
-            makevar(allvars, var_DR_piece, "DR", 12);
-            makevar(allvars, var_DB_piece, "DB", 12);
+            // edge pieces
+            for (unsigned i=8; i<20; i++) {
+                makevar(allvars, i, var_names[i], 12);
+            }
         }
     } // encode pieces
     if (encode_orientation()) {
-        makevar(allvars, var_ULF_orient, "ULF_o", 3);
-        makevar(allvars, var_UFR_orient, "UFR_o", 3);
-        makevar(allvars, var_URB_orient, "URB_o", 3);
-        makevar(allvars, var_UBL_orient, "UBL_o", 3);
-        makevar(allvars, var_DLB_orient, "DLB_o", 3);
-        makevar(allvars, var_DBR_orient, "DBR_o", 3);
-        makevar(allvars, var_DRF_orient, "DRF_o", 3);
-        makevar(allvars, var_DFL_orient, "DFL_o", 3);
+        // corner orientations
+        for (unsigned i=20; i<28; i++) {
+            makevar(allvars, i, var_names[i], 3);
+        }
         if ('3' == size) {
-            makevar(allvars, var_UL_orient, "UL_o", 3);
-            makevar(allvars, var_UF_orient, "UF_o", 3);
-            makevar(allvars, var_UR_orient, "UR_o", 3);
-            makevar(allvars, var_UB_orient, "UB_o", 3);
-            makevar(allvars, var_RB_orient, "RB_o", 3);
-            makevar(allvars, var_RF_orient, "RF_o", 3);
-            makevar(allvars, var_LB_orient, "LB_o", 3);
-            makevar(allvars, var_LF_orient, "LF_o", 3);
-            makevar(allvars, var_DL_orient, "DL_o", 3);
-            makevar(allvars, var_DF_orient, "DF_o", 3);
-            makevar(allvars, var_DR_orient, "DR_o", 3);
-            makevar(allvars, var_DB_orient, "DB_o", 3);
+            // edge orientations
+            for (unsigned i=28; i<40; i++) {
+                makevar(allvars, i, var_names[i], 2);   // or 3?
+            }
         }
     } // encode orientations
 
@@ -1096,13 +1045,9 @@ void rubik::build_initial(MEDDLY::minterm_coll &init)
         const int j = varorder[8+i];
         if (j) init.unused().setVar(j, i);
     }
-    for (i=0; i<8; i++) {
+    for (i=0; i<20; i++) {
         const int j = varorder[20+i];
-        if (j) init.unused().setVar(j, 2);  // all z
-    }
-    for (i=0; i<12; i++) {
-        const int j = varorder[28+i];
-        if (j) init.unused().setVar(j, (1==i/4) ? 1 : 2);  // all z
+        if (j) init.unused().setVar(j, 0);
     }
     init.pushUnused();
 }
@@ -1134,41 +1079,61 @@ void rubik::show_state(MEDDLY::output &out, const MEDDLY::minterm &mt) const
     tiles[40] = 'B';
     tiles[49] = 'D';
 
-    switch (encode) {
-        case 'p':
-            pieces_to_tiles(mt, tiles);
-            break;
+    //
+    // Convert state to tiles
+    //
 
-        case 'o':
-            orientations_to_tiles(mt, tiles);
-            break;
+    if (for_each_pos_what_cubie) {
+        //
+        // Set corner tiles
+        //
+        for (unsigned i=0; i<8; i++) {
+            int piece = (varorder[i]) ? mt.getVar(varorder[i]) : -1;
+            int orient = (varorder[20+i]) ? mt.getVar(varorder[20+i]) : -1;
 
-        case 'b':
-            both_to_tiles(mt, tiles);
-            break;
+            if (piece>=0 && orient>=0) {
+                tiles.at(tile_pos[i][0]) = var_names[piece][ (0+orient)%3 ];
+                tiles.at(tile_pos[i][1]) = var_names[piece][ (1+orient)%3 ];
+                tiles.at(tile_pos[i][2]) = var_names[piece][ (2+orient)%3 ];
+                continue;
+            }
+            if (piece>=0) {
+                tiles.at(tile_pos[i][0]) = '0' + piece;
+                tiles.at(tile_pos[i][1]) = '0' + piece;
+                tiles.at(tile_pos[i][2]) = '0' + piece;
+            }
+            if (orient>=0) {
+                tiles.at(tile_pos[i][orient]) = '*';
+            }
+        }
+        //
+        // Set edge tiles
+        //
+        for (unsigned i=8; i<20; i++) {
+            int piece = (varorder[i]) ? mt.getVar(varorder[i]) : -1;
+            int orient = (varorder[20+i]) ? mt.getVar(varorder[20+i]) : -1;
 
-        default:
-            assert(false);
+            if (piece>=0 && orient>=0) {
+                piece += 8;
+                tiles.at(tile_pos[i][0]) = var_names[piece][ (0+orient)%2 ];
+                tiles.at(tile_pos[i][1]) = var_names[piece][ (1+orient)%2 ];
+                continue;
+            }
+            if (piece>=0) {
+                tiles.at(tile_pos[i][0]) = 'z' - piece;
+                tiles.at(tile_pos[i][1]) = 'z' - piece;
+            }
+            if (orient>=0) {
+                tiles.at(tile_pos[i][orient]) = '*';
+            }
+        }
+    } else {
+
+        // inverted state
     }
 
     //
     // Display the tiles
-    //
-
-    //
-    //             +-----------+
-    //             | U : U : U |
-    //             | U : U : U |
-    //             | U : U : U |
-    // +-----------+-----------+-----------+-----------+
-    // | L : L : L | F : F : F | R : R : R | B : B : B |
-    // | L : L : L | F : F : F | R : R : R | B : B : B |
-    // | L : L : L | F : F : F | R : R : R | B : B : B |
-    // +-----------+-----------+-----------+-----------+
-    //             | D : D : D |
-    //             | D : D : D |
-    //             | D : D : D |
-    //             +-----------+
     //
 
     out << "            +-----------+\n";
@@ -1202,144 +1167,6 @@ void rubik::show_state(MEDDLY::output &out, const MEDDLY::minterm &mt) const
     }
     out << "            +-----------+\n";
 }
-
-// *************************************************************
-
-inline void set_corner_piece(const MEDDLY::minterm &mt, unsigned v,
-        unsigned i1, unsigned i2, unsigned i3, std::vector <char> &tiles)
-{
-    if (v) {
-        char x = '0' + mt.getVar(v);
-        tiles.at(i1) = x;
-        tiles.at(i2) = x;
-        tiles.at(i3) = x;
-    }
-}
-
-inline void set_edge_piece(const MEDDLY::minterm &mt, unsigned v,
-        unsigned i1, unsigned i2, std::vector <char> &tiles)
-{
-    if (v) {
-        char x = 'z' - mt.getVar(v);
-        tiles.at(i1) = x;
-        tiles.at(i2) = x;
-    }
-}
-
-void rubik::pieces_to_tiles(const MEDDLY::minterm &mt,
-        std::vector <char> &tiles) const
-{
-    //             | 0 : 1 : 2 |
-    //             | 3 : U : 5 |
-    //             | 6 : 7 : 8 |
-    // | 9 : 10: 11| 18: 19: 20| 27: 28: 29| 36: 37: 38|
-    // | 12: L : 14| 21: F : 23| 30: R : 32| 39: B : 41|
-    // | 15: 16: 17| 24: 25: 26| 33: 34: 35| 42: 43: 44|
-    //             | 45: 46: 47|
-    //             | 48: D : 50|
-    //             | 51: 52: 53|
-
-    set_corner_piece(mt, varorder[var_ULF_piece], 18, 11,  6, tiles);
-    set_corner_piece(mt, varorder[var_UFR_piece], 27, 20,  8, tiles);
-    set_corner_piece(mt, varorder[var_URB_piece], 36, 29,  2, tiles);
-    set_corner_piece(mt, varorder[var_UBL_piece],  9, 38,  0, tiles);
-    set_corner_piece(mt, varorder[var_DLB_piece], 44, 15, 51, tiles);
-    set_corner_piece(mt, varorder[var_DBR_piece], 35, 42, 53, tiles);
-    set_corner_piece(mt, varorder[var_DRF_piece], 26, 33, 47, tiles);
-    set_corner_piece(mt, varorder[var_DFL_piece], 17, 24, 45, tiles);
-
-    set_edge_piece(mt, varorder[var_UL_piece],  3, 10, tiles);
-    set_edge_piece(mt, varorder[var_UF_piece],  7, 19, tiles);
-    set_edge_piece(mt, varorder[var_UR_piece],  5, 28, tiles);
-    set_edge_piece(mt, varorder[var_UB_piece],  1, 37, tiles);
-    set_edge_piece(mt, varorder[var_RB_piece], 32, 39, tiles);
-    set_edge_piece(mt, varorder[var_RF_piece], 23, 30, tiles);
-    set_edge_piece(mt, varorder[var_LB_piece], 41, 12, tiles);
-    set_edge_piece(mt, varorder[var_LF_piece], 14, 21, tiles);
-    set_edge_piece(mt, varorder[var_DL_piece], 16, 48, tiles);
-    set_edge_piece(mt, varorder[var_DF_piece], 25, 46, tiles);
-    set_edge_piece(mt, varorder[var_DR_piece], 34, 50, tiles);
-    set_edge_piece(mt, varorder[var_DB_piece], 52, 43, tiles);
-}
-
-// *************************************************************
-
-inline void set_orientation(const MEDDLY::minterm &mt, unsigned v,
-        int ix, int iy, int iz, std::vector <char> &tiles)
-{
-    if (v) {
-        switch (mt.getVar(v)) {
-            case 0:
-                assert(ix>=0);
-                tiles[ix] = 'x';
-                break;
-            case 1:
-                assert(iy>=0);
-                tiles[iy] = 'y';
-                break;
-            case 2:
-                assert(iz>=0);
-                tiles[iz] = 'z';
-                break;
-
-            default:
-                assert(false);
-        }
-    }
-}
-
-void rubik::orientations_to_tiles(const MEDDLY::minterm &mt,
-        std::vector <char> &tiles) const
-{
-    //             | 0 : 1 : 2 |
-    //             | 3 :+Uz: 5 |
-    //             | 6 : 7 : 8 |
-    // | 9 : 10: 11| 18: 19: 20| 27: 28: 29| 36: 37: 38|
-    // | 12:-Ly: 14| 21:+Fx: 23| 30:+Ry: 32| 39:-Bx: 41|
-    // | 15: 16: 17| 24: 25: 26| 33: 34: 35| 42: 43: 44|
-    //             | 45: 46: 47|
-    //             | 48:-Dz: 50|
-    //             | 51: 52: 53|
-
-    set_orientation(mt, varorder[var_ULF_orient], 18, 11,  6, tiles);
-    set_orientation(mt, varorder[var_UFR_orient], 20, 27,  8, tiles);
-    set_orientation(mt, varorder[var_URB_orient], 36, 29,  2, tiles);
-    set_orientation(mt, varorder[var_UBL_orient], 38,  9,  0, tiles);
-    set_orientation(mt, varorder[var_DLB_orient], 44, 15, 51, tiles);
-    set_orientation(mt, varorder[var_DBR_orient], 42, 35, 53, tiles);
-    set_orientation(mt, varorder[var_DRF_orient], 26, 33, 47, tiles);
-    set_orientation(mt, varorder[var_DFL_orient], 24, 17, 45, tiles);
-
-    set_orientation(mt, varorder[var_UL_orient], -1, 10,  3, tiles);
-    set_orientation(mt, varorder[var_UF_orient], 19, -1,  7, tiles);
-    set_orientation(mt, varorder[var_UR_orient], -1, 28,  5, tiles);
-    set_orientation(mt, varorder[var_UB_orient], 37, -1,  1, tiles);
-    set_orientation(mt, varorder[var_RB_orient], 39, 32, -1, tiles);
-    set_orientation(mt, varorder[var_RF_orient], 23, 30, -1, tiles);
-    set_orientation(mt, varorder[var_LB_orient], 41, 12, -1, tiles);
-    set_orientation(mt, varorder[var_LF_orient], 21, 14, -1, tiles);
-    set_orientation(mt, varorder[var_DL_orient], -1, 16, 48, tiles);
-    set_orientation(mt, varorder[var_DF_orient], 25, -1, 46, tiles);
-    set_orientation(mt, varorder[var_DR_orient], -1, 34, 50, tiles);
-    set_orientation(mt, varorder[var_DB_orient], 43, -1, 52, tiles);
-}
-
-// *************************************************************
-
-void rubik::both_to_tiles(const MEDDLY::minterm &mt,
-        std::vector <char> &tiles) const
-{
-    //             | 0 : 1 : 2 |
-    //             | 3 :+Uz: 5 |
-    //             | 6 : 7 : 8 |
-    // | 9 : 10: 11| 18: 19: 20| 27: 28: 29| 36: 37: 38|
-    // | 12:-Ly: 14| 21:+Fx: 23| 30:+Ry: 32| 39:-Bx: 41|
-    // | 15: 16: 17| 24: 25: 26| 33: 34: 35| 42: 43: 44|
-    //             | 45: 46: 47|
-    //             | 48:-Dz: 50|
-    //             | 51: 52: 53|
-}
-
 
 // ******************************************************************
 // *                              main                              *

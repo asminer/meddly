@@ -102,6 +102,8 @@ namespace MEDDLY {
 // *                                                                *
 // ******************************************************************
 
+#define IMG_DOC_LEN 1100
+
 namespace MEDDLY {
     template <bool FWD>
     class _IMAGE_factory : public binary_factory {
@@ -110,7 +112,7 @@ namespace MEDDLY {
             virtual binary_operation*
                 build_new(forest* a, forest* b, forest* c);
         private:
-            char docs[1100];
+            char docs[IMG_DOC_LEN];
     };
 };
 
@@ -119,7 +121,7 @@ namespace MEDDLY {
 template <bool FWD>
 void MEDDLY::_IMAGE_factory <FWD>::setup()
 {
-    snprintf(docs, 1100, "Follow edges %s in a transition relation, for exactly one step. The first operand should be a set/vector. The second operand should be a relation/matrix, with range type boolean. The result should be a set/vector, and should have the same range and edge labeling type as the first operand. All forests should be over the same domain.\nIf the output function has type BOOLEAN, then the output value is true if and only if one of the input states has an %s the output state.\nIf the output function has type INTEGER, then the first operand is assumed to be a distance function over states, and the output value is one plus the minimum over all input states that have an %s the output state. For multi-terminal forests, a zero value is used to indicate unreachable or undefined distances, a one value is used for initial states, and the result forest should be fully reduced. For EV+ forests, positive infinity is used to indicate unreachable or undefined distances, and a zero value is used for initial states.",
+    snprintf(docs, IMG_DOC_LEN, "Follow edges %s in a transition relation, for exactly one step. The first operand should be a set/vector. The second operand should be a relation/matrix, with range type boolean. The result should be a set/vector, and should have the same range and edge labeling type as the first operand. All forests should be over the same domain.\nIf the output function has type BOOLEAN, then the output value is true if and only if one of the input states has an %s the output state.\nIf the output function has type INTEGER, then the first operand is assumed to be a distance function over states, and the output value is one plus the minimum over all input states that have an %s the output state. For multi-terminal forests, a zero value is used to indicate unreachable or undefined distances, a one value is used for initial states, and the result forest should be fully reduced. For EV+ forests, positive infinity is used to indicate unreachable or undefined distances, and a zero value is used for initial states.",
             FWD ? "forward" : "backward",
             FWD ? "outgoing edge to" : "incoming edge from",
             FWD ? "outgoing edge to" : "incoming edge from");
