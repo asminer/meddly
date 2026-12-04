@@ -46,6 +46,8 @@
 
 using namespace MEDDLY;
 
+#define TEST_EVENTS
+
 
 /*
     Variable names.
@@ -335,6 +337,10 @@ class rubik : public rsgen_model {
             return ('p' != encode);
         }
 
+    protected:
+        void check_event(MEDDLY::output &out, rsgen_model::event &e,
+                const MEDDLY::minterm &from) const;
+
     private:
         std::vector <int> varorder;
 
@@ -490,7 +496,7 @@ void rubik::rotate::xp_flip_y(int xp_lvl, int y_lvl,
 
     forest* F = r.getForest();
     unsigned size = F->getVariableSize(y_lvl);
-    assert(3==size);
+    assert(2==size);
 
     minterm_coll mtc(size, F);
 
@@ -1070,11 +1076,25 @@ bool rubik::build_model(MEDDLY::output &out)
     out << "]\n";
     */
 
+#ifdef TEST_EVENTS
+
     //
     // Random testing
     //
 
+    MEDDLY::minterm_coll mtc(1, get_domain(), MEDDLY::SET);
+    build_initial(mtc);
 
+    pos_rotate U("U", 'U', 1, varorder);
+    pos_rotate D("D", 'D', 1, varorder);
+
+    check_event(out, U, mtc.at(0));
+
+    return false;
+
+#endif
+
+    /*
     MEDDLY::minterm_coll mtc(1, get_domain(), MEDDLY::SET);
     build_initial(mtc);
 
@@ -1097,6 +1117,7 @@ bool rubik::build_model(MEDDLY::output &out)
     next.show(out);
     out << "\n";
     show_state(out, next);
+    */
 
     //
     // Build events
@@ -1284,6 +1305,118 @@ void rubik::show_state(MEDDLY::output &out, const MEDDLY::minterm &mt) const
         }
         out << "            +-----------+\n";
     }
+}
+
+// *************************************************************
+
+inline bool equals(const MEDDLY::minterm &a, const MEDDLY::minterm &b)
+{
+    if (a.getNumVars() != b.getNumVars()) return false;
+
+    for (unsigned i=1; i<=a.getNumVars(); i++) {
+        if (a.getVar(i) != b.getVar(i)) return false;
+    }
+
+    return true;
+}
+
+void rubik::check_event(MEDDLY::output &out, rsgen_model::event &e,
+                const MEDDLY::minterm &from) const
+{
+    using namespace MEDDLY;
+    //
+    // Build forests
+    //
+    domain* D = get_domain();
+
+    forest* Fset = forest::create(D, SET,
+                range_type::BOOLEAN,
+                edge_labeling::MULTI_TERMINAL
+    );
+
+    forest* Frel = forest::create(D, RELATION,
+                range_type::BOOLEAN,
+                edge_labeling::MULTI_TERMINAL
+    );
+
+    //
+    // Symbolic firing
+    //
+
+    out << "Building initial";
+    out.flush();
+    dd_edge initial(Fset);
+    from.buildFunction(false, initial);
+    out << "\n";
+
+    initial.showGraph(out);
+
+    out << "Building nsf";
+    out.flush();
+    dd_edge rel(Frel);
+    e.build_nsf(rel);
+    out << "\n";
+
+    rel.showRelation(out);
+
+    out << "Symbolic firing";
+    out.flush();
+    dd_edge onestep(Fset);
+    apply(POST_IMAGE, initial, rel, onestep);
+    out << "\n";
+
+    //
+    // Explicit firing
+    //
+    out << "Explicit firing";
+    out.flush();
+    minterm to(Fset);
+    e.fire(from, to);
+    out << "\n";
+
+    //
+    // Display, and compare them
+    //
+    out << "Checking event: " << e.get_name() << "\n";
+    out << "From state ";
+    from.show(out);
+    out << "\n";
+    show_state(out, from);
+
+    out << "To   state ";
+    to.show(out);
+    out << "\n";
+    show_state(out, to);
+
+    out << "Symbolic:\n";
+    int c = 0;
+    for (dd_edge::iterator I=onestep.begin(); I; ++I) {
+        out << "     state ";
+        (*I).show(out);
+        out << "\n";
+
+        if (equals(to, *I)) {
+            out << "Matches explicit!\n";
+        } else {
+            out << "Different from explicit\n";
+        }
+
+        show_state(out, *I);
+        ++c;
+    }
+    if (c!=1) {
+        out << "Expected 1 state, got " << c << "\n";
+    }
+
+    // TBD: compare
+
+    // TBD: show cube
+
+    //
+    // Cleanup forests
+    //
+    forest::destroy(Frel);
+    forest::destroy(Fset);
 }
 
 // ******************************************************************
