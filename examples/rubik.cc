@@ -19,10 +19,16 @@
 /*
     Another Rubik's cube model.
 
-    TBD on encoding.
-
     Corner pieces are named viewing the cube with either UP or DOWN
     on top, and rotated so that the piece is closest.
+
+    Corner orientations are 0, 1, or 2, for how many
+    clockwise rotations they are from appearing in "name order".
+
+    Edge pieces are named with priority for Up/Down and then Left/Right.
+
+    Edge orientations are 0 or 1 if we need to flip the piece
+    according to "name order".
 
     Moves are named by the face name as looking directly at the face.
     Names are
@@ -30,33 +36,6 @@
         U', for counter clockwise rotation of Up face
         U2, for Up flip (2 clockwise or counter rotations)
     etc.
-
-    Up rotations:
-        cycle pieces appropriately in positions UFL, URF, UBR, ULB
-        cycle pieces appropriately in positions UL, UF, UR, UB
-        all orientations:
-            x -> y
-            y -> x
-            z -> z
-        (no change for U2)
-
-    Right rotations:
-        cycle pieces appropriately in positions URF, UBR, DRB, DFR
-        cycle pieces appropriately in positions UR, RB, RF, DR
-        all orientations:
-            x -> z
-            y -> y
-            z -> x
-        (no change for R2)
-
-    Front rotations:
-        cycle pieces appropriately in positions UFL, URF, DFR, DLF
-        cycle pieces appropriately in positions UF, RF, LF, DF
-        all orientations:
-            x -> x
-            y -> z
-            z -> y
-        (no change for F2)
 
  */
 
@@ -138,13 +117,13 @@ const char* const var_names[] = {
     How do positions map to tile positions (for I/O)
 
                    | 0 : 1 : 2 |
-                   | 3 :+Uz: 5 |
+                   | 3 : U : 5 |
                    | 6 : 7 : 8 |
        | 9 : 10: 11| 18: 19: 20| 27: 28: 29| 36: 37: 38|
-       | 12:-Ly: 14| 21:+Fx: 23| 30:+Ry: 32| 39:-Bx: 41|
+       | 12: L : 14| 21: F : 23| 30: R : 32| 39: B : 41|
        | 15: 16: 17| 24: 25: 26| 33: 34: 35| 42: 43: 44|
                    | 45: 46: 47|
-                   | 48:-Dz: 50|
+                   | 48: D : 50|
                    | 51: 52: 53|
 
     Should be in the order of the names.
@@ -231,7 +210,9 @@ class rubik : public rsgen_model {
                 const std::vector <int> &order;
                 char face;  // U, D, F, B, L, R
                 int turns;  // 1: clockwise, 2: flip, 3: counter clockwise
-                char face_axis; // 'x', 'y', or 'z'
+                // char face_axis; // 'x', 'y', or 'z'
+
+                bool flip_edges;
             public:
                 rotate(const char* name, char face, int turns,
                         const std::vector <int> &ord);
@@ -251,8 +232,26 @@ class rubik : public rsgen_model {
                         const std::vector <bool> &nochange, dd_edge &r) const;
 
                 /**
-                    Build a relation with x' = rotate(y).
-                    Intended for changing piece orientations.
+                    Build a relation with x' = reorient(y).
+                    Intended for changing corner piece orientations.
+                        @param  xp_lvl      Level for x'
+                        @param  y_lvl       Level for y
+                        @param  delta       Orientation + delta mod 3
+                        @param  nochange    If nochange[k] then assume
+                                            x'_k = x_k; otherwise no
+                                            constraints on x'_k or x_k.
+                        @param  r           Edge to store the relation.
+                */
+                void xp_rotate_y(int xp_lvl, int y_lvl, int delta,
+                        const std::vector <bool> &nochange, dd_edge &r) const;
+
+                inline int reorient(int v, int delta) const {
+                    return (v+delta)%3;
+                }
+
+                /**
+                    Build a relation with x' = flip(y).
+                    Intended for changing edge piece orientations.
                         @param  xp_lvl      Level for x'
                         @param  y_lvl       Level for y
                         @param  nochange    If nochange[k] then assume
@@ -260,27 +259,11 @@ class rubik : public rsgen_model {
                                             constraints on x'_k or x_k.
                         @param  r           Edge to store the relation.
                 */
-                void xp_rotate_y(int xp_lvl, int y_lvl,
+                void xp_flip_y(int xp_lvl, int y_lvl,
                         const std::vector <bool> &nochange, dd_edge &r) const;
 
-
-                inline int reorient(int v) const {
-                    return v;
-                    /*
-                    switch (face_axis) {
-                        case 'x':
-                            return (0==v) ? 0 : 3-v;    // swap 2,3
-
-                        case 'y':
-                            return (1==v) ? 1 : 2-v;    // swap 0,2
-
-                        case 'z':
-                            return (2==v) ? 2 : 1-v;    // swap 0,1
-
-                        default:
-                            assert(false);
-                    }
-                    */
+                inline int flip(int v) const {
+                    return flip_edges ? 1-v : v;
                 }
 
         };  // class rotate
@@ -299,6 +282,12 @@ class rubik : public rsgen_model {
                 int epA, epB, epC, epD;
                 // Edge orientations (actual levels, or 0 if disabled)
                 int eoA, eoB, eoC, eoD;
+
+                // How to rotate A->B orientations
+                int AtoBrot;
+                // How to rotate B->C orientations
+                int BtoCrot;
+
             public:
                 pos_rotate(const char* name, char face, int turns,
                         const std::vector <int> &ord);
@@ -312,6 +301,8 @@ class rubik : public rsgen_model {
                 static void rotate_pieces(int A, int B, int C, int D,
                         minterm &x);
                 void rotate_orientations(int A, int B, int C, int D,
+                        minterm &x);
+                void flip_orientations(int A, int B, int C, int D,
                         minterm &x);
 
                 static inline void rotate_levels(int &A, int &B, int &C, int &D)
@@ -377,21 +368,21 @@ rubik::rotate::rotate(const char* name, char _face, int _turns,
     switch (face) {
         case 'F':
         case 'B':
-                    face_axis = 'x';
+                    flip_edges = false;
                     break;
 
         case 'L':
         case 'R':
-                    face_axis = 'y';
+                    flip_edges = true;
                     break;
 
         case 'U':
         case 'D':
-                    face_axis = 'z';
+                    flip_edges = true;
                     break;
 
         default:
-            face_axis = 0;
+                    assert(0);
     }
 }
 
@@ -446,7 +437,7 @@ void rubik::rotate::xp_equals_y(int xp_lvl, int y_lvl,
 
 // *************************************************************
 
-void rubik::rotate::xp_rotate_y(int xp_lvl, int y_lvl,
+void rubik::rotate::xp_rotate_y(int xp_lvl, int y_lvl, int delta,
         const std::vector <bool> &nochange, dd_edge &r) const
 {
     assert(xp_lvl < 0);
@@ -465,7 +456,49 @@ void rubik::rotate::xp_rotate_y(int xp_lvl, int y_lvl,
         minterm &m = mtc.unused();
         for (unsigned k=1; k<mtc.getNumVars(); k++) {
             if (u_x_lvl == k) {
-                m.setVars(k, DONT_CARE, reorient(y));
+                m.setVars(k, DONT_CARE, reorient(y, delta));
+                continue;
+            } // u_x_lvl == k
+
+            if (u_y_lvl == k) {
+                m.setVars(k, y, DONT_CARE);
+                continue;
+            }
+
+            if (nochange[k]) {
+                m.setVars(k, DONT_CARE, DONT_CHANGE);
+            } else {
+                m.setVars(k, DONT_CARE, DONT_CARE);
+            }
+        } // for k
+        m.setValue(true);
+        mtc.pushUnused();
+    }
+    mtc.buildFunctionMax(false, r);
+}
+
+// *************************************************************
+
+void rubik::rotate::xp_flip_y(int xp_lvl, int y_lvl,
+        const std::vector <bool> &nochange, dd_edge &r) const
+{
+    assert(xp_lvl < 0);
+    assert(y_lvl > 0);
+
+    const unsigned u_y_lvl = unsigned(y_lvl);
+    const unsigned u_x_lvl = unsigned(-xp_lvl);
+
+    forest* F = r.getForest();
+    unsigned size = F->getVariableSize(y_lvl);
+    assert(3==size);
+
+    minterm_coll mtc(size, F);
+
+    for (unsigned y=0; y<size; y++) {
+        minterm &m = mtc.unused();
+        for (unsigned k=1; k<mtc.getNumVars(); k++) {
+            if (u_x_lvl == k) {
+                m.setVars(k, DONT_CARE, flip(y) );
                 continue;
             } // u_x_lvl == k
 
@@ -495,7 +528,9 @@ void rubik::rotate::xp_rotate_y(int xp_lvl, int y_lvl,
 rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
         const std::vector <int> &ord) : rotate(name, _face, _turns, ord)
 {
-    // Set the pieces to be rotated
+    //
+    // Set the pieces to be rotated for 1 turn
+    //
     switch (face) {
         case 'U':
             // corner pieces
@@ -518,6 +553,9 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
             eoB = order[var_UB_orient];
             eoC = order[var_UR_orient];
             eoD = order[var_UF_orient];
+            // rotations
+            AtoBrot = 0;
+            BtoCrot = 0;
             return;
 
         case 'D':
@@ -541,6 +579,9 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
             eoB = order[var_DF_orient];
             eoC = order[var_DR_orient];
             eoD = order[var_DB_orient];
+            // rotations
+            AtoBrot = 0;
+            BtoCrot = 0;
             return;
 
         case 'R':
@@ -560,56 +601,65 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
             epC = order[var_DR_piece];
             epD = order[var_RF_piece];
             // edge orientations
-            eoA = order[var_UL_orient];
-            eoB = order[var_LB_orient];
-            eoC = order[var_DL_orient];
-            eoD = order[var_LF_orient];
+            eoA = order[var_UR_orient];
+            eoB = order[var_RB_orient];
+            eoC = order[var_DR_orient];
+            eoD = order[var_RF_orient];
+            // rotations
+            AtoBrot = 2;
+            BtoCrot = 1;
             return;
 
         case 'L':
             // corner pieces
-            cpA = order[var_UFL_piece];
-            cpB = order[var_DLF_piece];
-            cpC = order[var_DBL_piece];
-            cpD = order[var_ULB_piece];
+            cpA = order[var_ULB_piece];
+            cpB = order[var_UFL_piece];
+            cpC = order[var_DLF_piece];
+            cpD = order[var_DBL_piece];
             // corner orientations
-            coA = order[var_UFL_orient];
-            coB = order[var_DLF_orient];
-            coC = order[var_DBL_orient];
-            coD = order[var_ULB_orient];
+            coA = order[var_ULB_orient];
+            coB = order[var_UFL_orient];
+            coC = order[var_DLF_orient];
+            coD = order[var_DBL_orient];
             // edge pieces
-            epA = order[var_UL_piece];
-            epB = order[var_LF_piece];
-            epC = order[var_DL_piece];
-            epD = order[var_LB_piece];
+            epA = order[var_LB_piece];
+            epB = order[var_UL_piece];
+            epC = order[var_LF_piece];
+            epD = order[var_DL_piece];
             // edge orientations
-            eoA = order[var_UL_orient];
-            eoB = order[var_LF_orient];
-            eoC = order[var_DL_orient];
-            eoD = order[var_LB_orient];
+            eoA = order[var_LB_orient];
+            eoB = order[var_UL_orient];
+            eoC = order[var_LF_orient];
+            eoD = order[var_DL_orient];
+            // rotations
+            AtoBrot = 2;
+            BtoCrot = 1;
             return;
 
         case 'F':
             // corner pieces
-            cpA = order[var_URF_piece];
-            cpB = order[var_DFR_piece];
-            cpC = order[var_DLF_piece];
-            cpD = order[var_UFL_piece];
+            cpA = order[var_UFL_piece];
+            cpB = order[var_URF_piece];
+            cpC = order[var_DFR_piece];
+            cpD = order[var_DLF_piece];
             // corner orientations
-            coA = order[var_URF_orient];
-            coB = order[var_DFR_orient];
-            coC = order[var_DLF_orient];
-            coD = order[var_UFL_orient];
+            coA = order[var_UFL_orient];
+            coB = order[var_URF_orient];
+            coC = order[var_DFR_orient];
+            coD = order[var_DLF_orient];
             // edge pieces
-            epA = order[var_UF_piece];
-            epB = order[var_RF_piece];
-            epC = order[var_DF_piece];
-            epD = order[var_LF_piece];
+            epA = order[var_LF_piece];
+            epB = order[var_UF_piece];
+            epC = order[var_RF_piece];
+            epD = order[var_DF_piece];
             // edge orientations
-            eoA = order[var_UF_orient];
-            eoB = order[var_RF_orient];
-            eoC = order[var_DF_orient];
-            eoD = order[var_LF_orient];
+            eoA = order[var_LF_orient];
+            eoB = order[var_UF_orient];
+            eoC = order[var_RF_orient];
+            eoD = order[var_DF_orient];
+            // rotations
+            AtoBrot = 2;
+            BtoCrot = 1;
             return;
 
         case 'B':
@@ -633,6 +683,9 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
             eoB = order[var_LB_orient];
             eoC = order[var_DB_orient];
             eoD = order[var_RB_orient];
+            // rotations
+            AtoBrot = 2;
+            BtoCrot = 1;
             return;
 
         default:
@@ -650,7 +703,7 @@ bool rubik::pos_rotate::fire(const MEDDLY::minterm &curr,
         rotate_pieces(cpA, cpB, cpC, cpD, next);
         rotate_pieces(epA, epB, epC, epD, next);
         rotate_orientations(coA, coB, coC, coD, next);
-        rotate_orientations(eoA, eoB, eoC, eoD, next);
+        flip_orientations(eoA, eoB, eoC, eoD, next);
     }
     return true;
 }
@@ -680,6 +733,17 @@ bool rubik::pos_rotate::build_nsf(MEDDLY::dd_edge &R)
         rotate_levels(ncoA, ncoB, ncoC, ncoD);
         rotate_levels(nepA, nepB, nepC, nepD);
         rotate_levels(neoA, neoB, neoC, neoD);
+    }
+
+    int ABrot = 0;
+    int BCrot = 0;
+    if (1==turns) {
+        ABrot = AtoBrot;
+        BCrot = BtoCrot;
+    }
+    if (3==turns) {
+        ABrot = BtoCrot;
+        BCrot = AtoBrot;
     }
 
     //
@@ -726,13 +790,13 @@ bool rubik::pos_rotate::build_nsf(MEDDLY::dd_edge &R)
 
     if (coA && coB && coC && coD)
     {
-        xp_rotate_y(ncoA, coA, identity, r);
+        xp_rotate_y(ncoA, coA, BCrot, identity, r);
         R *= r;
-        xp_rotate_y(ncoB, coB, identity, r);
+        xp_rotate_y(ncoB, coB, ABrot, identity, r);
         R *= r;
-        xp_rotate_y(ncoC, coC, identity, r);
+        xp_rotate_y(ncoC, coC, BCrot, identity, r);
         R *= r;
-        xp_rotate_y(ncoD, coD, identity, r);
+        xp_rotate_y(ncoD, coD, ABrot, identity, r);
         R *= r;
     }
 
@@ -750,13 +814,13 @@ bool rubik::pos_rotate::build_nsf(MEDDLY::dd_edge &R)
 
     if (eoA && eoB && eoC && eoD)
     {
-        xp_rotate_y(neoA, eoA, identity, r);
+        xp_flip_y(neoA, eoA, identity, r);
         R *= r;
-        xp_rotate_y(neoB, eoB, identity, r);
+        xp_flip_y(neoB, eoB, identity, r);
         R *= r;
-        xp_rotate_y(neoC, eoC, identity, r);
+        xp_flip_y(neoC, eoC, identity, r);
         R *= r;
-        xp_rotate_y(neoD, eoD, identity, r);
+        xp_flip_y(neoD, eoD, identity, r);
         R *= r;
     }
 
@@ -783,10 +847,24 @@ void rubik::pos_rotate::rotate_orientations(int A, int B, int C, int D,
 {
     if (A && B && C && D) {
         int tD = x.getVar(D);
-        x.setVar(D, reorient(x.getVar(C)));
-        x.setVar(C, reorient(x.getVar(B)));
-        x.setVar(B, reorient(x.getVar(A)));
-        x.setVar(A, reorient(tD));
+        x.setVar(D, reorient(x.getVar(C), AtoBrot));
+        x.setVar(C, reorient(x.getVar(B), BtoCrot));
+        x.setVar(B, reorient(x.getVar(A), AtoBrot));
+        x.setVar(A, reorient(tD, BtoCrot));
+    }
+}
+
+// *************************************************************
+
+void rubik::pos_rotate::flip_orientations(int A, int B, int C, int D,
+        minterm &x)
+{
+    if (A && B && C && D) {
+        int tD = x.getVar(D);
+        x.setVar(D, flip(x.getVar(C)));
+        x.setVar(C, flip(x.getVar(B)));
+        x.setVar(B, flip(x.getVar(A)));
+        x.setVar(A, flip(tD));
     }
 }
 
@@ -1005,15 +1083,22 @@ bool rubik::build_model(MEDDLY::output &out)
     out << "\n";
     show_state(out, mtc.at(0));
 
-    pos_rotate R("U", 'U', 3, varorder);
+    // pos_rotate R("U", 'U', 1, varorder);
+    // pos_rotate R("D", 'D', 1, varorder);
+    // pos_rotate R("F", 'F', 1, varorder);
+    // pos_rotate R("B", 'B', 1, varorder);
+    // pos_rotate R("L", 'L', 1, varorder);
+    // pos_rotate R("R", 'R', 1, varorder);
 
+    /*
     MEDDLY::minterm next(get_domain(), MEDDLY::SET);
     R.fire(mtc.at(0), next);
 
-    out << "After firing U\n";
+    out << "After firing " << R.get_name() << "\n";
     next.show(out);
     out << "\n";
     show_state(out, next);
+    */
 
     //
     // Build events
@@ -1049,6 +1134,18 @@ void rubik::build_initial(MEDDLY::minterm_coll &init)
         const int j = varorder[20+i];
         if (j) init.unused().setVar(j, 0);
     }
+
+    // testing
+/*
+    for (i=0; i<8; i++) {
+        const int j = varorder[20+i];
+        if (j) init.unused().setVar(j, 2);
+    }
+    for (i=0; i<12; i++) {
+        const int j = varorder[28+i];
+        if (j) init.unused().setVar(j, 1);
+    }
+*/
     init.pushUnused();
 }
 
