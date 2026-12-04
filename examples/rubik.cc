@@ -378,7 +378,7 @@ rubik::rotate::rotate(const char* name, char _face, int _turns,
 
         case 'U':
         case 'D':
-                    flip_edges = true;
+                    flip_edges = false;
                     break;
 
         default:
@@ -1083,14 +1083,13 @@ bool rubik::build_model(MEDDLY::output &out)
     out << "\n";
     show_state(out, mtc.at(0));
 
-    // pos_rotate R("U", 'U', 1, varorder);
+    pos_rotate R("U", 'U', 1, varorder);
     // pos_rotate R("D", 'D', 1, varorder);
     // pos_rotate R("F", 'F', 1, varorder);
     // pos_rotate R("B", 'B', 1, varorder);
     // pos_rotate R("L", 'L', 1, varorder);
     // pos_rotate R("R", 'R', 1, varorder);
 
-    /*
     MEDDLY::minterm next(get_domain(), MEDDLY::SET);
     R.fire(mtc.at(0), next);
 
@@ -1098,7 +1097,6 @@ bool rubik::build_model(MEDDLY::output &out)
     next.show(out);
     out << "\n";
     show_state(out, next);
-    */
 
     //
     // Build events
@@ -1233,36 +1231,59 @@ void rubik::show_state(MEDDLY::output &out, const MEDDLY::minterm &mt) const
     // Display the tiles
     //
 
-    out << "            +-----------+\n";
-    for (int line=0; line<3; line++) {
-        out << "            |";
-        for (int col=0; col<3; col++) {
-            if (col) out << ":";
-            out << " " << tiles[col + line*3] << " ";
-        }
-        out << "|\n";
-    }
-    out << "+-----------+-----------+-----------+-----------+\n";
-    for (int line=0; line<3; line++) {
+    if (size=='2') {
+        out << "        +-------+\n";
+        out << "        | " << tiles[0] << " : " << tiles[2] << " |\n";
+        out << "        | " << tiles[6] << " : " << tiles[8] << " |\n";
+        out << "+-------+-------+-------+-------+\n";
+        out << "|";
         for (int face=0; face<4; face++) {
-            out << "|";
+            out << " " << tiles[ 9+face*9] << " : " << tiles[11+face*9] << " |";
+        }
+        out << "\n";
+        out << "|";
+        for (int face=0; face<4; face++) {
+            out << " " << tiles[15+face*9] << " : " << tiles[17+face*9] << " |";
+        }
+        out << "\n";
+        out << "+-------+-------+-------+-------+\n";
+        out << "        | " << tiles[45] << " : " << tiles[47] << " |\n";
+        out << "        | " << tiles[51] << " : " << tiles[53] << " |\n";
+        out << "        +-------+\n";
+    }
+
+    if (size=='3') {
+        out << "            +-----------+\n";
+        for (int line=0; line<3; line++) {
+            out << "            |";
             for (int col=0; col<3; col++) {
                 if (col) out << ":";
-                out << " " << tiles[9 + col + line*3 + face*9] << " ";
+                out << " " << tiles[col + line*3] << " ";
             }
+            out << "|\n";
         }
-        out << "|\n";
-    }
-    out << "+-----------+-----------+-----------+-----------+\n";
-    for (int line=0; line<3; line++) {
-        out << "            |";
-        for (int col=0; col<3; col++) {
-            if (col) out << ":";
-            out << " " << tiles[45 + col + line*3] << " ";
+        out << "+-----------+-----------+-----------+-----------+\n";
+        for (int line=0; line<3; line++) {
+            for (int face=0; face<4; face++) {
+                out << "|";
+                for (int col=0; col<3; col++) {
+                    if (col) out << ":";
+                    out << " " << tiles[9 + col + line*3 + face*9] << " ";
+                }
+            }
+            out << "|\n";
         }
-        out << "|\n";
+        out << "+-----------+-----------+-----------+-----------+\n";
+        for (int line=0; line<3; line++) {
+            out << "            |";
+            for (int col=0; col<3; col++) {
+                if (col) out << ":";
+                out << " " << tiles[45 + col + line*3] << " ";
+            }
+            out << "|\n";
+        }
+        out << "            +-----------+\n";
     }
-    out << "            +-----------+\n";
 }
 
 // ******************************************************************
