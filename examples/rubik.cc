@@ -380,7 +380,7 @@ rubik::rotate::rotate(const char* name, char _face, int _turns,
 
         case 'L':
         case 'R':
-                    flip_edges = true;
+                    flip_edges = (turns != 2);
                     break;
 
         case 'U':
@@ -744,13 +744,9 @@ bool rubik::pos_rotate::build_nsf(MEDDLY::dd_edge &R)
 
     int ABrot = 0;
     int BCrot = 0;
-    if (1==turns) {
+    if ((1==turns) || (3==turns)) {
         ABrot = AtoBrot;
         BCrot = BtoCrot;
-    }
-    if (3==turns) {
-        ABrot = BtoCrot;
-        BCrot = AtoBrot;
     }
 
     //
@@ -813,13 +809,13 @@ bool rubik::pos_rotate::build_nsf(MEDDLY::dd_edge &R)
 
     if (coA && coB && coC && coD)
     {
-        xp_rotate_y(ncoA, coA, BCrot, identity, r);
+        xp_rotate_y(ncoA, coA, ABrot, identity, r);
         R *= r;
-        xp_rotate_y(ncoB, coB, ABrot, identity, r);
+        xp_rotate_y(ncoB, coB, BCrot, identity, r);
         R *= r;
-        xp_rotate_y(ncoC, coC, BCrot, identity, r);
+        xp_rotate_y(ncoC, coC, ABrot, identity, r);
         R *= r;
-        xp_rotate_y(ncoD, coD, ABrot, identity, r);
+        xp_rotate_y(ncoD, coD, BCrot, identity, r);
         R *= r;
     }
 
@@ -1465,6 +1461,9 @@ void rubik::check_event(MEDDLY::output &out, rsgen_model::event &e,
     if (c!=1) {
         out << "Expected 1 state, got " << c << "\n";
     }
+
+    out << "Done testing " << e.get_name() << "\n";
+    out.flush();
 
     //
     // Cleanup forests
