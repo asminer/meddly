@@ -47,6 +47,7 @@
 using namespace MEDDLY;
 
 #define TEST_EVENTS
+// #define DEBUG_EVENTS
 
 
 /*
@@ -307,7 +308,7 @@ class rubik : public rsgen_model {
                 void flip_orientations(int A, int B, int C, int D,
                         minterm &x);
 
-                static inline void rotate_levels(int &A, int &B, int &C, int &D)
+                static inline void rotate_levels(int &D, int &C, int &B, int &A)
                 {
                     int t = D;
                     D = C;
@@ -410,7 +411,7 @@ void rubik::rotate::xp_equals_y(int xp_lvl, int y_lvl,
 
     for (unsigned y=0; y<size; y++) {
         minterm &m = mtc.unused();
-        for (unsigned k=1; k<mtc.getNumVars(); k++) {
+        for (unsigned k=1; k<=mtc.getNumVars(); k++) {
             if (nochange[k]) {
                 // identity
                 if (u_x_lvl == k) {
@@ -460,7 +461,7 @@ void rubik::rotate::xp_rotate_y(int xp_lvl, int y_lvl, int delta,
 
     for (unsigned y=0; y<size; y++) {
         minterm &m = mtc.unused();
-        for (unsigned k=1; k<mtc.getNumVars(); k++) {
+        for (unsigned k=1; k<=mtc.getNumVars(); k++) {
             if (u_x_lvl == k) {
                 m.setVars(k, DONT_CARE, reorient(y, delta));
                 continue;
@@ -502,7 +503,7 @@ void rubik::rotate::xp_flip_y(int xp_lvl, int y_lvl,
 
     for (unsigned y=0; y<size; y++) {
         minterm &m = mtc.unused();
-        for (unsigned k=1; k<mtc.getNumVars(); k++) {
+        for (unsigned k=1; k<=mtc.getNumVars(); k++) {
             if (u_x_lvl == k) {
                 m.setVars(k, DONT_CARE, flip(y) );
                 continue;
@@ -776,6 +777,22 @@ bool rubik::pos_rotate::build_nsf(MEDDLY::dd_edge &R)
     identity[eoC] = false;
     identity[eoD] = false;
 
+#ifdef DEBUG_EVENTS
+    //
+    // Show the variables that are affected
+    //
+    std::cout << "\nbuilding nsf for event " << get_name() << "\n";
+    std::cout << "non-identity variables:\n";
+    MEDDLY::domain* d = R.getForest()->getDomain();
+    for (unsigned i=identity.size()-1; i; --i) {
+        if (identity[i]) continue;
+        MEDDLY::variable* v = d->getVar(i);
+        assert(v);
+        std::cout << "    " << v->getName() << " (lvl " << i << ")\n";
+    }
+
+#endif
+
     //
     // Build portions of the relation, AND them together
     //
@@ -956,7 +973,10 @@ void rubik::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "-encodeO", "Encode orientations only; no peices.");
     show_switch(out, "-encodeB", "Encode pieces and orientations (default).");
 
+    // tbd - switches for turning off events
+
     // tbd - switches for different variable orders?
+
 
     rsgen_model::show_usage(out, nullptr);
 }
@@ -1078,55 +1098,89 @@ bool rubik::build_model(MEDDLY::output &out)
 
 #ifdef TEST_EVENTS
 
-    //
-    // Random testing
-    //
-
     MEDDLY::minterm_coll mtc(1, get_domain(), MEDDLY::SET);
     build_initial(mtc);
 
-    pos_rotate U("U", 'U', 1, varorder);
-    pos_rotate D("D", 'D', 1, varorder);
+    pos_rotate U1("U1", 'U', 1, varorder);
+    pos_rotate U2("U2", 'U', 2, varorder);
+    pos_rotate U3("U3", 'U', 3, varorder);
 
-    check_event(out, U, mtc.at(0));
+    pos_rotate F1("F1", 'F', 1, varorder);
+    pos_rotate F2("F2", 'F', 2, varorder);
+    pos_rotate F3("F3", 'F', 3, varorder);
+
+    pos_rotate R1("R1", 'R', 1, varorder);
+    pos_rotate R2("R2", 'R', 2, varorder);
+    pos_rotate R3("R3", 'R', 3, varorder);
+
+    pos_rotate D1("D1", 'D', 1, varorder);
+    pos_rotate D2("D2", 'D', 2, varorder);
+    pos_rotate D3("D3", 'D', 3, varorder);
+
+    pos_rotate B1("B1", 'B', 1, varorder);
+    pos_rotate B2("B2", 'B', 2, varorder);
+    pos_rotate B3("B3", 'B', 3, varorder);
+
+    pos_rotate L1("L1", 'L', 1, varorder);
+    pos_rotate L2("L2", 'L', 2, varorder);
+    pos_rotate L3("L3", 'L', 3, varorder);
+
+    check_event(out, U1, mtc.at(0));
+    check_event(out, U2, mtc.at(0));
+    check_event(out, U3, mtc.at(0));
+
+    check_event(out, F1, mtc.at(0));
+    check_event(out, F2, mtc.at(0));
+    check_event(out, F3, mtc.at(0));
+
+    check_event(out, R1, mtc.at(0));
+    check_event(out, R2, mtc.at(0));
+    check_event(out, R3, mtc.at(0));
+
+    check_event(out, D1, mtc.at(0));
+    check_event(out, D2, mtc.at(0));
+    check_event(out, D3, mtc.at(0));
+
+    check_event(out, B1, mtc.at(0));
+    check_event(out, B2, mtc.at(0));
+    check_event(out, B3, mtc.at(0));
+
+    check_event(out, L1, mtc.at(0));
+    check_event(out, L2, mtc.at(0));
+    check_event(out, L3, mtc.at(0));
 
     return false;
 
+#else
+
+    add_event(new pos_rotate("U" , 'U', 1, varorder));
+    add_event(new pos_rotate("U2", 'U', 2, varorder));
+    add_event(new pos_rotate("U'", 'U', 3, varorder));
+
+    add_event(new pos_rotate("F" , 'F', 1, varorder));
+    add_event(new pos_rotate("F2", 'F', 2, varorder));
+    add_event(new pos_rotate("F'", 'F', 3, varorder));
+
+    add_event(new pos_rotate("R" , 'R', 1, varorder));
+    add_event(new pos_rotate("R2", 'R', 2, varorder));
+    add_event(new pos_rotate("R'", 'R', 3, varorder));
+
+    if ('2' == size) return true;
+
+    add_event(new pos_rotate("D" , 'D', 1, varorder));
+    add_event(new pos_rotate("D2", 'D', 2, varorder));
+    add_event(new pos_rotate("D'", 'D', 3, varorder));
+
+    add_event(new pos_rotate("B" , 'B', 1, varorder));
+    add_event(new pos_rotate("B2", 'B', 2, varorder));
+    add_event(new pos_rotate("B'", 'B', 3, varorder));
+
+    add_event(new pos_rotate("L" , 'L', 1, varorder));
+    add_event(new pos_rotate("L2", 'L', 2, varorder));
+    add_event(new pos_rotate("L'", 'L', 3, varorder));
+
+    return true;
 #endif
-
-    /*
-    MEDDLY::minterm_coll mtc(1, get_domain(), MEDDLY::SET);
-    build_initial(mtc);
-
-    out << "Got initial state: ";
-    mtc.at(0).show(out);
-    out << "\n";
-    show_state(out, mtc.at(0));
-
-    pos_rotate R("U", 'U', 1, varorder);
-    // pos_rotate R("D", 'D', 1, varorder);
-    // pos_rotate R("F", 'F', 1, varorder);
-    // pos_rotate R("B", 'B', 1, varorder);
-    // pos_rotate R("L", 'L', 1, varorder);
-    // pos_rotate R("R", 'R', 1, varorder);
-
-    MEDDLY::minterm next(get_domain(), MEDDLY::SET);
-    R.fire(mtc.at(0), next);
-
-    out << "After firing " << R.get_name() << "\n";
-    next.show(out);
-    out << "\n";
-    show_state(out, next);
-    */
-
-    //
-    // Build events
-    //
-    // add_event(new pos_rotate("U", 'U', 3, varorder));
-
-    // TBD: more events
-
-    return false;
 }
 
 // *************************************************************
@@ -1349,7 +1403,9 @@ void rubik::check_event(MEDDLY::output &out, rsgen_model::event &e,
     from.buildFunction(false, initial);
     out << "\n";
 
+#ifdef DEBUG_EVENTS
     initial.showGraph(out);
+#endif
 
     out << "Building nsf";
     out.flush();
@@ -1357,7 +1413,9 @@ void rubik::check_event(MEDDLY::output &out, rsgen_model::event &e,
     e.build_nsf(rel);
     out << "\n";
 
+#ifdef DEBUG_EVENTS
     rel.showRelation(out);
+#endif
 
     out << "Symbolic firing";
     out.flush();
@@ -1399,18 +1457,14 @@ void rubik::check_event(MEDDLY::output &out, rsgen_model::event &e,
             out << "Matches explicit!\n";
         } else {
             out << "Different from explicit\n";
+            show_state(out, *I);
         }
 
-        show_state(out, *I);
         ++c;
     }
     if (c!=1) {
         out << "Expected 1 state, got " << c << "\n";
     }
-
-    // TBD: compare
-
-    // TBD: show cube
 
     //
     // Cleanup forests
@@ -1422,61 +1476,6 @@ void rubik::check_event(MEDDLY::output &out, rsgen_model::event &e,
 // ******************************************************************
 // *                              main                              *
 // ******************************************************************
-
-/*
-
-int main()
-{
-    try {
-
-        std::vector <int> varorder(40);
-        for (int i=0; i<40; i++) {
-            varorder[i] = (i<8) ? i+1 : 0;
-        }
-
-        rubik::pos_rotate R("U", 'U', 3, varorder);
-
-        MEDDLY::initialize();
-
-        int sizes[40];
-        for (int i=0; i<8; i++) sizes[i] = 8;
-        for (int i=8; i<20; i++) sizes[i] = 12;
-        for (int i=20; i<40; i++) sizes[i] = 3;
-        domain* D = domain::createBottomUp(sizes, 40);
-
-        forest* mxd = forest::create(D, RELATION, range_type::BOOLEAN,
-                        edge_labeling::MULTI_TERMINAL);
-
-        dd_edge e(mxd);
-        R.build_nsf(e);
-
-
-        ostream_output out(std::cout);
-        out << "Build NSF for event " << R.get_name() << ":\n";
-        e.showRelation(out);
-
-
-        MEDDLY::cleanup();
-        return 0;
-    }
-    catch (MEDDLY::error e) {
-        std::cerr   << "\nCaught meddly error '" << e.getName()
-                    << "'\n    thrown in " << e.getFile()
-                    << " line " << e.getLine() << "\n";
-        return 1;
-    }
-    catch (const char* e) {
-        std::cerr   << "\nCaught our own error: " << e << "\n";
-        return 2;
-    }
-    std::cerr << "\nSome other error?\n";
-    return 4;
-
-
-    return 0;
-}
-
-*/
 
 int main(int argc, const char** argv)
 {
