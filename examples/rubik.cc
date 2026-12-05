@@ -46,7 +46,7 @@
 
 using namespace MEDDLY;
 
-#define TEST_EVENTS
+// #define TEST_EVENTS
 // #define DEBUG_EVENTS
 
 
@@ -1499,7 +1499,7 @@ int main(int argc, const char** argv)
             return 1;
         }
 
-//        R.generate(out, true, true);
+        R.generate(out, true, true);
 
         MEDDLY::cleanup();
         return 0;
