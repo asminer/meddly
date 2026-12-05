@@ -356,6 +356,11 @@ class rubik : public rsgen_model {
             // 'p' for pieces only
             // 'o' for orientation only
             // 'b' for both
+
+        bool rot1;  // allow cw rotations
+        bool rot2;  // allow flip rotations
+        bool rot3;  // allow ccw rotations
+        bool rotA;  // did we select all rotations
 };
 
 // ******************************************************************
@@ -898,6 +903,9 @@ rubik::rubik() : varorder(40)
     size = '3';
     for_each_pos_what_cubie = true;
     encode = 'b';
+
+    rot1 = rot2 = rot3 = false;
+    rotA = true;
 }
 
 // *************************************************************
@@ -946,6 +954,31 @@ bool rubik::process_arg(unsigned &i, const char** argv)
         return true;
     }
 
+    if (0==strcmp("-rot1", argv[i])) {
+        rotA = false;
+        rot1 = true;
+        ++i;
+        return true;
+    }
+    if (0==strcmp("-rot2", argv[i])) {
+        rotA = false;
+        rot2 = true;
+        ++i;
+        return true;
+    }
+    if (0==strcmp("-rot3", argv[i])) {
+        rotA = false;
+        rot3 = true;
+        ++i;
+        return true;
+    }
+    if (0==strcmp("-rotA", argv[i])) {
+        rotA = true;
+        ++i;
+        return true;
+    }
+
+
     // tbd
     return false;
 }
@@ -968,6 +1001,12 @@ void rubik::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "-encodeP", "Encode pieces only; no orientations.");
     show_switch(out, "-encodeO", "Encode orientations only; no peices.");
     show_switch(out, "-encodeB", "Encode pieces and orientations (default).");
+
+    out << "\n";
+    show_switch(out, "-rot1", "Allow clockwise rotations.");
+    show_switch(out, "-rot2", "Allow flip rotations.");
+    show_switch(out, "-rot3", "Allow counter clockwise rotations.");
+    show_switch(out, "-rotA", "Allow all rotations (default).");
 
     // tbd - switches for turning off events
 
@@ -1092,6 +1131,10 @@ bool rubik::build_model(MEDDLY::output &out)
     out << "]\n";
     */
 
+    if (rotA) {
+        rot1 = rot2 = rot3 = true;
+    }
+
 #ifdef TEST_EVENTS
 
     MEDDLY::minterm_coll mtc(1, get_domain(), MEDDLY::SET);
@@ -1121,59 +1164,68 @@ bool rubik::build_model(MEDDLY::output &out)
     pos_rotate L2("L2", 'L', 2, varorder);
     pos_rotate L3("L3", 'L', 3, varorder);
 
-    check_event(out, U1, mtc.at(0));
-    check_event(out, U2, mtc.at(0));
-    check_event(out, U3, mtc.at(0));
+    if (rot1) check_event(out, U1, mtc.at(0));
+    if (rot2) check_event(out, U2, mtc.at(0));
+    if (rot3) check_event(out, U3, mtc.at(0));
 
-    check_event(out, F1, mtc.at(0));
-    check_event(out, F2, mtc.at(0));
-    check_event(out, F3, mtc.at(0));
+    if (rot1) check_event(out, F1, mtc.at(0));
+    if (rot2) check_event(out, F2, mtc.at(0));
+    if (rot3) check_event(out, F3, mtc.at(0));
 
-    check_event(out, R1, mtc.at(0));
-    check_event(out, R2, mtc.at(0));
-    check_event(out, R3, mtc.at(0));
+    if (rot1) check_event(out, R1, mtc.at(0));
+    if (rot2) check_event(out, R2, mtc.at(0));
+    if (rot3) check_event(out, R3, mtc.at(0));
 
-    check_event(out, D1, mtc.at(0));
-    check_event(out, D2, mtc.at(0));
-    check_event(out, D3, mtc.at(0));
+    if (rot1) check_event(out, D1, mtc.at(0));
+    if (rot2) check_event(out, D2, mtc.at(0));
+    if (rot3) check_event(out, D3, mtc.at(0));
 
-    check_event(out, B1, mtc.at(0));
-    check_event(out, B2, mtc.at(0));
-    check_event(out, B3, mtc.at(0));
+    if (rot1) check_event(out, B1, mtc.at(0));
+    if (rot2) check_event(out, B2, mtc.at(0));
+    if (rot3) check_event(out, B3, mtc.at(0));
 
-    check_event(out, L1, mtc.at(0));
-    check_event(out, L2, mtc.at(0));
-    check_event(out, L3, mtc.at(0));
+    if (rot1) check_event(out, L1, mtc.at(0));
+    if (rot2) check_event(out, L2, mtc.at(0));
+    if (rot3) check_event(out, L3, mtc.at(0));
 
     return false;
 
 #else
+    if (rot1) add_event(new pos_rotate("U" , 'U', 1, varorder));
+    if (rot2) add_event(new pos_rotate("U2", 'U', 2, varorder));
+    if (rot3) add_event(new pos_rotate("U'", 'U', 3, varorder));
 
-    add_event(new pos_rotate("U" , 'U', 1, varorder));
-    add_event(new pos_rotate("U2", 'U', 2, varorder));
-    add_event(new pos_rotate("U'", 'U', 3, varorder));
+    if (rot1) add_event(new pos_rotate("F" , 'F', 1, varorder));
+    if (rot2) add_event(new pos_rotate("F2", 'F', 2, varorder));
+    if (rot3) add_event(new pos_rotate("F'", 'F', 3, varorder));
 
-    add_event(new pos_rotate("F" , 'F', 1, varorder));
-    add_event(new pos_rotate("F2", 'F', 2, varorder));
-    add_event(new pos_rotate("F'", 'F', 3, varorder));
+    if (rot1) add_event(new pos_rotate("R" , 'R', 1, varorder));
+    if (rot2) add_event(new pos_rotate("R2", 'R', 2, varorder));
+    if (rot3) add_event(new pos_rotate("R'", 'R', 3, varorder));
 
-    add_event(new pos_rotate("R" , 'R', 1, varorder));
-    add_event(new pos_rotate("R2", 'R', 2, varorder));
-    add_event(new pos_rotate("R'", 'R', 3, varorder));
+    if ('3' == size) {
+        if (rot1) add_event(new pos_rotate("D" , 'D', 1, varorder));
+        if (rot2) add_event(new pos_rotate("D2", 'D', 2, varorder));
+        if (rot3) add_event(new pos_rotate("D'", 'D', 3, varorder));
 
-    if ('2' == size) return true;
+        if (rot1) add_event(new pos_rotate("B" , 'B', 1, varorder));
+        if (rot2) add_event(new pos_rotate("B2", 'B', 2, varorder));
+        if (rot3) add_event(new pos_rotate("B'", 'B', 3, varorder));
 
-    add_event(new pos_rotate("D" , 'D', 1, varorder));
-    add_event(new pos_rotate("D2", 'D', 2, varorder));
-    add_event(new pos_rotate("D'", 'D', 3, varorder));
+        if (rot1) add_event(new pos_rotate("L" , 'L', 1, varorder));
+        if (rot2) add_event(new pos_rotate("L2", 'L', 2, varorder));
+        if (rot3) add_event(new pos_rotate("L'", 'L', 3, varorder));
+    }
 
-    add_event(new pos_rotate("B" , 'B', 1, varorder));
-    add_event(new pos_rotate("B2", 'B', 2, varorder));
-    add_event(new pos_rotate("B'", 'B', 3, varorder));
+    const std::vector <event*> &elist = get_events();
 
-    add_event(new pos_rotate("L" , 'L', 1, varorder));
-    add_event(new pos_rotate("L2", 'L', 2, varorder));
-    add_event(new pos_rotate("L'", 'L', 3, varorder));
+    out << "Model events: ";
+    for (unsigned i=0; i<elist.size(); i++) {
+        if (i) out << ", ";
+        out << elist[i]->get_name();
+    }
+    out << "\n";
+    out.flush();
 
     return true;
 #endif

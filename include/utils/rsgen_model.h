@@ -308,6 +308,10 @@ class rsgen_model {
             if (e) events.push_back(e);
         }
 
+        inline const std::vector <event*> & get_events() const {
+            return events;
+        }
+
         /**
             Get the theoretical number of reachable states.
                 @param  card    Store the result here
