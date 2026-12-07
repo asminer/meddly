@@ -381,15 +381,6 @@ class rubik : public rsgen_model {
                         MEDDLY::minterm &);
 
                 virtual bool build_nsf(MEDDLY::dd_edge &R);
-
-            private:
-                static void rotate_pieces(int A, int B, int C, int D,
-                        minterm &x);
-                void rotate_orientations(int A, int B, int C, int D,
-                        minterm &x);
-                void flip_orientations(int A, int B, int C, int D,
-                        minterm &x);
-
         };
 
         ///
@@ -400,10 +391,15 @@ class rubik : public rsgen_model {
                 // 2 rotations will do A -> C -> A; B -> D -> B
                 // 3 rotations will do A -> D -> C -> B -> A
 
-                // Corner positions (-1 if we want to ignore them)
+                // Corner positions
                 int cpA, cpB, cpC, cpD;
-                // Edge positions (-1 if we want to ignore them)
+                // Edge positions
                 int epA, epB, epC, epD;
+
+                // New corner positions (if equal to cpA, change to ncpA, etc)
+                int ncpA, ncpB, ncpC, ncpD;
+                // New edge positions (if equal to epA, change to nepA, etc)
+                int nepA, nepB, nepC, nepD;
 
             public:
                 piece_rotate(const char* name, char face, int turns,
@@ -439,8 +435,21 @@ class rubik : public rsgen_model {
             return ('p' != encode);
         }
 
+        inline event* rotate_event(const char* name, char face, int turns) const
+        {
+            if (1==turns && !rot1) return nullptr;
+            if (2==turns && !rot2) return nullptr;
+            if (3==turns && !rot3) return nullptr;
+
+            if (for_each_pos_what_cubie) {
+                return new pos_rotate(name, face, turns, varorder);
+            } else {
+                return new piece_rotate(name, face, turns, varorder);
+            }
+        }
+
     protected:
-        void check_event(MEDDLY::output &out, rsgen_model::event &e,
+        void check_event(MEDDLY::output &out, rsgen_model::event *e,
                 const MEDDLY::minterm &from) const;
 
     private:
@@ -794,7 +803,6 @@ rubik::pos_rotate::pos_rotate(const char* name, char face, int turns,
         rotate_left(nepA, nepB, nepC, nepD);
         rotate_left(neoA, neoB, neoC, neoD);
     }
-
 }
 
 // *************************************************************
@@ -943,47 +951,6 @@ bool rubik::pos_rotate::build_nsf(MEDDLY::dd_edge &R)
     return true;
 }
 
-// *************************************************************
-
-void rubik::pos_rotate::rotate_pieces(int A, int B, int C, int D, minterm &x)
-{
-    if (A && B && C && D) {
-        int tD = x.getVar(D);
-        x.setVar(D, x.getVar(C));
-        x.setVar(C, x.getVar(B));
-        x.setVar(B, x.getVar(A));
-        x.setVar(A, tD);
-    }
-}
-
-// *************************************************************
-
-void rubik::pos_rotate::rotate_orientations(int A, int B, int C, int D,
-        minterm &x)
-{
-    if (A && B && C && D) {
-        int tD = x.getVar(D);
-        x.setVar(D, reorient(x.getVar(C), AtoBrot));
-        x.setVar(C, reorient(x.getVar(B), BtoCrot));
-        x.setVar(B, reorient(x.getVar(A), AtoBrot));
-        x.setVar(A, reorient(tD, BtoCrot));
-    }
-}
-
-// *************************************************************
-
-void rubik::pos_rotate::flip_orientations(int A, int B, int C, int D,
-        minterm &x)
-{
-    if (A && B && C && D) {
-        int tD = x.getVar(D);
-        x.setVar(D, flip(x.getVar(C)));
-        x.setVar(C, flip(x.getVar(B)));
-        x.setVar(B, flip(x.getVar(A)));
-        x.setVar(A, flip(tD));
-    }
-}
-
 // ******************************************************************
 // *                                                                *
 // *                  rubik::piece_rotate  methods                  *
@@ -1008,7 +975,7 @@ rubik::piece_rotate::piece_rotate(const char* name, char face, int turns,
             epB = UB_value;
             epC = UR_value;
             epD = UF_value;
-            return;
+            break;
 
         case 'D':
             // corner pieces
@@ -1021,7 +988,7 @@ rubik::piece_rotate::piece_rotate(const char* name, char face, int turns,
             epB = DF_value;
             epC = DR_value;
             epD = DB_value;
-            return;
+            break;
 
         case 'R':
             // corner pieces
@@ -1034,7 +1001,7 @@ rubik::piece_rotate::piece_rotate(const char* name, char face, int turns,
             epB = RB_value;
             epC = DR_value;
             epD = RF_value;
-            return;
+            break;
 
         case 'L':
             // corner pieces
@@ -1047,7 +1014,7 @@ rubik::piece_rotate::piece_rotate(const char* name, char face, int turns,
             epB = UL_value;
             epC = LF_value;
             epD = DL_value;
-            return;
+            break;
 
         case 'F':
             // corner pieces
@@ -1060,7 +1027,7 @@ rubik::piece_rotate::piece_rotate(const char* name, char face, int turns,
             epB = UF_value;
             epC = RF_value;
             epD = DF_value;
-            return;
+            break;
 
         case 'B':
             // corner pieces
@@ -1073,10 +1040,19 @@ rubik::piece_rotate::piece_rotate(const char* name, char face, int turns,
             epB = LB_value;
             epC = DB_value;
             epD = RB_value;
-            return;
+            break;
 
         default:
             assert(false);
+    }
+    //
+    // How to update vars
+    //
+    ncpA = cpA; ncpB = cpB; ncpC = cpC; ncpD = cpD;
+    nepA = epA; nepB = epB; nepC = epC; nepD = epD;
+    for (int t=0; t<turns; t++) {
+        rotate_left(ncpA, ncpB, ncpC, ncpD);
+        rotate_left(nepA, nepB, nepC, nepD);
     }
 }
 
@@ -1085,7 +1061,74 @@ rubik::piece_rotate::piece_rotate(const char* name, char face, int turns,
 bool rubik::piece_rotate::fire(const MEDDLY::minterm &curr,
                         MEDDLY::minterm &next)
 {
-    return false;
+    next.setFrom(curr);
+    //
+    // Move corner pieces and adjust orientations
+    //
+    for (unsigned i=0; i<8; i++) {
+        const int pi = order[i];
+        const int oi = order[20+i];
+        if (pi) {
+            if (curr.getVar(pi) == cpA) {
+                next.setVar(pi, ncpA);
+                if (oi) {
+                    next.setVar(oi, reorient(curr.getVar(oi), AtoBrot));
+                }
+            }
+            if (curr.getVar(pi) == cpB) {
+                next.setVar(pi, ncpB);
+                if (oi) {
+                    next.setVar(oi, reorient(curr.getVar(oi), BtoCrot));
+                }
+            }
+            if (curr.getVar(pi) == cpC) {
+                next.setVar(pi, ncpC);
+                if (oi) {
+                    next.setVar(oi, reorient(curr.getVar(oi), AtoBrot));
+                }
+            }
+            if (curr.getVar(pi) == cpD) {
+                next.setVar(pi, ncpD);
+                if (oi) {
+                    next.setVar(oi, reorient(curr.getVar(oi), BtoCrot));
+                }
+            }
+        }
+    }
+    //
+    // Move and flip edge pieces
+    //
+    for (unsigned i=8; i<20; i++) {
+        const int pi = order[i];
+        const int oi = order[20+i];
+        if (pi) {
+            if (curr.getVar(pi) == epA) {
+                next.setVar(pi, nepA);
+                if (oi) {
+                    next.setVar(oi, flip(curr.getVar(oi)));
+                }
+            }
+            if (curr.getVar(pi) == epB) {
+                next.setVar(pi, nepB);
+                if (oi) {
+                    next.setVar(oi, flip(curr.getVar(oi)));
+                }
+            }
+            if (curr.getVar(pi) == epC) {
+                next.setVar(pi, nepC);
+                if (oi) {
+                    next.setVar(oi, flip(curr.getVar(oi)));
+                }
+            }
+            if (curr.getVar(pi) == epD) {
+                next.setVar(pi, nepD);
+                if (oi) {
+                    next.setVar(oi, flip(curr.getVar(oi)));
+                }
+            }
+        }
+    }
+    return true;
 }
 
 // *************************************************************
@@ -1202,7 +1245,7 @@ void rubik::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "-piece", "System state is, for each piece, where is it, and how is it oriented.");
     out << "\n";
     show_switch(out, "-encodeP", "Encode pieces only; no orientations.");
-    show_switch(out, "-encodeO", "Encode orientations only; no peices.");
+    show_switch(out, "-encodeO", "Encode orientations only; no peices (-pos encoding only).");
     show_switch(out, "-encodeB", "Encode pieces and orientations (default).");
 
     out << "\n";
@@ -1230,6 +1273,11 @@ inline void makevar(MEDDLY::variable** A, unsigned i, const char* name, int b)
 
 bool rubik::build_model(MEDDLY::output &out)
 {
+    if (('o' == encode) && !for_each_pos_what_cubie) {
+        out << "Invalid option combination: -encodeO can't go with -piece\n";
+        return false;
+    }
+
     out << "Initializing " << size << 'x' << size << "x" << size << " model\n";
 
     //
@@ -1343,81 +1391,82 @@ bool rubik::build_model(MEDDLY::output &out)
     MEDDLY::minterm_coll mtc(1, get_domain(), MEDDLY::SET);
     build_initial(mtc);
 
-    pos_rotate U1("U1", 'U', 1, varorder);
-    pos_rotate U2("U2", 'U', 2, varorder);
-    pos_rotate U3("U3", 'U', 3, varorder);
 
-    pos_rotate F1("F1", 'F', 1, varorder);
-    pos_rotate F2("F2", 'F', 2, varorder);
-    pos_rotate F3("F3", 'F', 3, varorder);
+    event* U1 = rotate_event("U1", 'U', 1);
+    event* U2 = rotate_event("U2", 'U', 2);
+    event* U3 = rotate_event("U3", 'U', 3);
 
-    pos_rotate R1("R1", 'R', 1, varorder);
-    pos_rotate R2("R2", 'R', 2, varorder);
-    pos_rotate R3("R3", 'R', 3, varorder);
+    event* F1 = rotate_event("F1", 'F', 1);
+    event* F2 = rotate_event("F2", 'F', 2);
+    event* F3 = rotate_event("F3", 'F', 3);
 
-    pos_rotate D1("D1", 'D', 1, varorder);
-    pos_rotate D2("D2", 'D', 2, varorder);
-    pos_rotate D3("D3", 'D', 3, varorder);
+    event* R1 = rotate_event("R1", 'R', 1);
+    event* R2 = rotate_event("R2", 'R', 2);
+    event* R3 = rotate_event("R3", 'R', 3);
 
-    pos_rotate B1("B1", 'B', 1, varorder);
-    pos_rotate B2("B2", 'B', 2, varorder);
-    pos_rotate B3("B3", 'B', 3, varorder);
+    event* D1 = rotate_event("D1", 'D', 1);
+    event* D2 = rotate_event("D2", 'D', 2);
+    event* D3 = rotate_event("D3", 'D', 3);
 
-    pos_rotate L1("L1", 'L', 1, varorder);
-    pos_rotate L2("L2", 'L', 2, varorder);
-    pos_rotate L3("L3", 'L', 3, varorder);
+    event* B1 = rotate_event("B1", 'B', 1);
+    event* B2 = rotate_event("B2", 'B', 2);
+    event* B3 = rotate_event("B3", 'B', 3);
 
-    if (rot1) check_event(out, U1, mtc.at(0));
-    if (rot2) check_event(out, U2, mtc.at(0));
-    if (rot3) check_event(out, U3, mtc.at(0));
+    event* L1 = rotate_event("L1", 'L', 1);
+    event* L2 = rotate_event("L2", 'L', 2);
+    event* L3 = rotate_event("L3", 'L', 3);
 
-    if (rot1) check_event(out, F1, mtc.at(0));
-    if (rot2) check_event(out, F2, mtc.at(0));
-    if (rot3) check_event(out, F3, mtc.at(0));
+    check_event(out, U1, mtc.at(0));
+    check_event(out, U2, mtc.at(0));
+    check_event(out, U3, mtc.at(0));
 
-    if (rot1) check_event(out, R1, mtc.at(0));
-    if (rot2) check_event(out, R2, mtc.at(0));
-    if (rot3) check_event(out, R3, mtc.at(0));
+    check_event(out, F1, mtc.at(0));
+    check_event(out, F2, mtc.at(0));
+    check_event(out, F3, mtc.at(0));
 
-    if (rot1) check_event(out, D1, mtc.at(0));
-    if (rot2) check_event(out, D2, mtc.at(0));
-    if (rot3) check_event(out, D3, mtc.at(0));
+    check_event(out, R1, mtc.at(0));
+    check_event(out, R2, mtc.at(0));
+    check_event(out, R3, mtc.at(0));
 
-    if (rot1) check_event(out, B1, mtc.at(0));
-    if (rot2) check_event(out, B2, mtc.at(0));
-    if (rot3) check_event(out, B3, mtc.at(0));
+    check_event(out, D1, mtc.at(0));
+    check_event(out, D2, mtc.at(0));
+    check_event(out, D3, mtc.at(0));
 
-    if (rot1) check_event(out, L1, mtc.at(0));
-    if (rot2) check_event(out, L2, mtc.at(0));
-    if (rot3) check_event(out, L3, mtc.at(0));
+    check_event(out, B1, mtc.at(0));
+    check_event(out, B2, mtc.at(0));
+    check_event(out, B3, mtc.at(0));
+
+    check_event(out, L1, mtc.at(0));
+    check_event(out, L2, mtc.at(0));
+    check_event(out, L3, mtc.at(0));
 
     return false;
 
 #else
-    if (rot1) add_event(new pos_rotate("U" , 'U', 1, varorder));
-    if (rot2) add_event(new pos_rotate("U2", 'U', 2, varorder));
-    if (rot3) add_event(new pos_rotate("U'", 'U', 3, varorder));
+    add_event(rotate_event("U" , 'U', 1));
+    add_event(rotate_event("U2", 'U', 2));
+    add_event(rotate_event("U'", 'U', 3));
 
-    if (rot1) add_event(new pos_rotate("F" , 'F', 1, varorder));
-    if (rot2) add_event(new pos_rotate("F2", 'F', 2, varorder));
-    if (rot3) add_event(new pos_rotate("F'", 'F', 3, varorder));
+    add_event(rotate_event("F" , 'F', 1));
+    add_event(rotate_event("F2", 'F', 2));
+    add_event(rotate_event("F'", 'F', 3));
 
-    if (rot1) add_event(new pos_rotate("R" , 'R', 1, varorder));
-    if (rot2) add_event(new pos_rotate("R2", 'R', 2, varorder));
-    if (rot3) add_event(new pos_rotate("R'", 'R', 3, varorder));
+    add_event(rotate_event("R" , 'R', 1));
+    add_event(rotate_event("R2", 'R', 2));
+    add_event(rotate_event("R'", 'R', 3));
 
     if ('3' == size) {
-        if (rot1) add_event(new pos_rotate("D" , 'D', 1, varorder));
-        if (rot2) add_event(new pos_rotate("D2", 'D', 2, varorder));
-        if (rot3) add_event(new pos_rotate("D'", 'D', 3, varorder));
+        add_event(rotate_event("D" , 'D', 1));
+        add_event(rotate_event("D2", 'D', 2));
+        add_event(rotate_event("D'", 'D', 3));
 
-        if (rot1) add_event(new pos_rotate("B" , 'B', 1, varorder));
-        if (rot2) add_event(new pos_rotate("B2", 'B', 2, varorder));
-        if (rot3) add_event(new pos_rotate("B'", 'B', 3, varorder));
+        add_event(rotate_event("B" , 'B', 1));
+        add_event(rotate_event("B2", 'B', 2));
+        add_event(rotate_event("B'", 'B', 3));
 
-        if (rot1) add_event(new pos_rotate("L" , 'L', 1, varorder));
-        if (rot2) add_event(new pos_rotate("L2", 'L', 2, varorder));
-        if (rot3) add_event(new pos_rotate("L'", 'L', 3, varorder));
+        add_event(rotate_event("L" , 'L', 1));
+        add_event(rotate_event("L2", 'L', 2));
+        add_event(rotate_event("L'", 'L', 3));
     }
 
     const std::vector <event*> &elist = get_events();
@@ -1549,8 +1598,44 @@ void rubik::show_state(MEDDLY::output &out, const MEDDLY::minterm &mt) const
             }
         }
     } else {
+        //
+        // Set corner tiles
+        //
+        for (unsigned i=0; i<8; i++) {
+            if (varorder[i]) {
+                const int pos = mt.getVar(varorder[i]);
+                const int orient = varorder[20+i]
+                                    ? mt.getVar(varorder[20+i]) : -1;
 
-        // inverted state
+                if (orient>=0) {
+                    tiles.at(tile_pos[pos][0]) = var_names[i][ (0+orient)% 3 ];
+                    tiles.at(tile_pos[pos][1]) = var_names[i][ (1+orient)% 3 ];
+                    tiles.at(tile_pos[pos][2]) = var_names[i][ (2+orient)% 3 ];
+                } else {
+                    tiles.at(tile_pos[pos][0]) = '0' + i;
+                    tiles.at(tile_pos[pos][1]) = '0' + i;
+                    tiles.at(tile_pos[pos][2]) = '0' + i;
+                }
+            }
+        }
+        //
+        // Set edge tiles
+        //
+        for (unsigned i=8; i<20; i++) {
+            if (varorder[i]) {
+                const int pos = mt.getVar(varorder[i]);
+                const int orient = varorder[20+i]
+                                    ? mt.getVar(varorder[20+i]) : -1;
+
+                if (orient>=0) {
+                    tiles.at(tile_pos[8+pos][0]) = var_names[i][ (0+orient)% 2 ];
+                    tiles.at(tile_pos[8+pos][1]) = var_names[i][ (1+orient)% 2 ];
+                } else {
+                    tiles.at(tile_pos[8+pos][0]) = 'z' - i;
+                    tiles.at(tile_pos[8+pos][1]) = 'z' - i;
+                }
+            }
+        }
     }
 
     //
@@ -1625,9 +1710,12 @@ inline bool equals(const MEDDLY::minterm &a, const MEDDLY::minterm &b)
     return true;
 }
 
-void rubik::check_event(MEDDLY::output &out, rsgen_model::event &e,
+void rubik::check_event(MEDDLY::output &out, rsgen_model::event *e,
                 const MEDDLY::minterm &from) const
 {
+    if (!e) return;
+    out << "Checking event: " << e->get_name() << "\n";
+
     using namespace MEDDLY;
     //
     // Build forests
@@ -1661,7 +1749,7 @@ void rubik::check_event(MEDDLY::output &out, rsgen_model::event &e,
     out << "Building nsf";
     out.flush();
     dd_edge rel(Frel);
-    e.build_nsf(rel);
+    e->build_nsf(rel);
     out << "\n";
 
 #ifdef DEBUG_EVENTS
@@ -1680,13 +1768,12 @@ void rubik::check_event(MEDDLY::output &out, rsgen_model::event &e,
     out << "Explicit firing";
     out.flush();
     minterm to(Fset);
-    e.fire(from, to);
+    e->fire(from, to);
     out << "\n";
 
     //
     // Display, and compare them
     //
-    out << "Checking event: " << e.get_name() << "\n";
     out << "From state ";
     from.show(out);
     out << "\n";
@@ -1717,7 +1804,7 @@ void rubik::check_event(MEDDLY::output &out, rsgen_model::event &e,
         out << "Expected 1 state, got " << c << "\n";
     }
 
-    out << "Done testing " << e.get_name() << "\n";
+    out << "Done testing " << e->get_name() << "\n";
     out.flush();
 
     //
