@@ -276,8 +276,12 @@ class rubik : public rsgen_model {
         class rotate : public rsgen_model::event {
             protected:
                 const std::vector <int> &order;
-                int turns;  // 1: clockwise, 2: flip, 3: counter clockwise
+                // Do we flip edges
                 bool flip_edges;
+                // How to rotate A->B orientations
+                int AtoBrot;
+                // How to rotate B->C orientations
+                int BtoCrot;
             public:
                 rotate(const char* name, char face, int turns,
                         const std::vector <int> &ord);
@@ -360,10 +364,14 @@ class rubik : public rsgen_model {
                 // Edge orientation vars (actual levels, or 0 if disabled)
                 int eoA, eoB, eoC, eoD;
 
-                // How to rotate A->B orientations
-                int AtoBrot;
-                // How to rotate B->C orientations
-                int BtoCrot;
+                // New corner vars (ncpA set from cpA, etc.)
+                int ncpA, ncpB, ncpC, ncpD;
+                // New corner orientation vars (ncoA set from coA, etc.)
+                int ncoA, ncoB, ncoC, ncoD;
+                // New edge vars (nepA set from epA, etc.)
+                int nepA, nepB, nepC, nepD;
+                // New edge orientation vars (neoA set from eoA, etc.)
+                int neoA, neoB, neoC, neoD;
 
             public:
                 pos_rotate(const char* name, char face, int turns,
@@ -396,11 +404,6 @@ class rubik : public rsgen_model {
                 int cpA, cpB, cpC, cpD;
                 // Edge positions (-1 if we want to ignore them)
                 int epA, epB, epC, epD;
-
-                // How to rotate A->B orientations
-                int AtoBrot;
-                // How to rotate B->C orientations
-                int BtoCrot;
 
             public:
                 piece_rotate(const char* name, char face, int turns,
@@ -467,31 +470,26 @@ class rubik : public rsgen_model {
 // *                                                                *
 // ******************************************************************
 
-rubik::rotate::rotate(const char* name, char face, int _turns,
+rubik::rotate::rotate(const char* name, char face, int turns,
         const std::vector <int> &ord) : event(name), order(ord)
 {
-    turns = _turns;
     assert(turns>0);
     assert(turns<4);
 
-    switch (face) {
-        case 'F':
-        case 'B':
-                    flip_edges = false;
-                    break;
+    //
+    // Do we flip edges
+    //
+    flip_edges = (turns != 2) && (('L' == face) || ('R' == face));
 
-        case 'L':
-        case 'R':
-                    flip_edges = (turns != 2);
-                    break;
-
-        case 'U':
-        case 'D':
-                    flip_edges = false;
-                    break;
-
-        default:
-                    assert(0);
+    //
+    // How to update orientations
+    //
+    if (2==turns || 'U' == face || 'D' == face) {
+        AtoBrot = 0;
+        BtoCrot = 0;
+    } else {
+        AtoBrot = 2;
+        BtoCrot = 1;
     }
 }
 
@@ -634,8 +632,8 @@ void rubik::rotate::xp_flip_y(int xp_lvl, int y_lvl,
 // *                                                                *
 // ******************************************************************
 
-rubik::pos_rotate::pos_rotate(const char* name, char face, int _turns,
-        const std::vector <int> &ord) : rotate(name, face, _turns, ord)
+rubik::pos_rotate::pos_rotate(const char* name, char face, int turns,
+        const std::vector <int> &ord) : rotate(name, face, turns, ord)
 {
     //
     // Set the pieces to be rotated for 1 turn
@@ -662,9 +660,6 @@ rubik::pos_rotate::pos_rotate(const char* name, char face, int _turns,
             eoB = order[var_UB_orient];
             eoC = order[var_UR_orient];
             eoD = order[var_UF_orient];
-            // rotations
-            AtoBrot = 0;
-            BtoCrot = 0;
             break;
 
         case 'D':
@@ -688,9 +683,6 @@ rubik::pos_rotate::pos_rotate(const char* name, char face, int _turns,
             eoB = order[var_DF_orient];
             eoC = order[var_DR_orient];
             eoD = order[var_DB_orient];
-            // rotations
-            AtoBrot = 0;
-            BtoCrot = 0;
             break;
 
         case 'R':
@@ -714,9 +706,6 @@ rubik::pos_rotate::pos_rotate(const char* name, char face, int _turns,
             eoB = order[var_RB_orient];
             eoC = order[var_DR_orient];
             eoD = order[var_RF_orient];
-            // rotations
-            AtoBrot = 2;
-            BtoCrot = 1;
             break;
 
         case 'L':
@@ -740,9 +729,6 @@ rubik::pos_rotate::pos_rotate(const char* name, char face, int _turns,
             eoB = order[var_UL_orient];
             eoC = order[var_LF_orient];
             eoD = order[var_DL_orient];
-            // rotations
-            AtoBrot = 2;
-            BtoCrot = 1;
             break;
 
         case 'F':
@@ -766,9 +752,6 @@ rubik::pos_rotate::pos_rotate(const char* name, char face, int _turns,
             eoB = order[var_UF_orient];
             eoC = order[var_RF_orient];
             eoD = order[var_DF_orient];
-            // rotations
-            AtoBrot = 2;
-            BtoCrot = 1;
             break;
 
         case 'B':
@@ -792,14 +775,26 @@ rubik::pos_rotate::pos_rotate(const char* name, char face, int _turns,
             eoB = order[var_LB_orient];
             eoC = order[var_DB_orient];
             eoD = order[var_RB_orient];
-            // rotations
-            AtoBrot = 2;
-            BtoCrot = 1;
             break;
 
         default:
             assert(false);
     }
+
+    //
+    // How to update vars
+    //
+    ncpA = cpA; ncpB = cpB; ncpC = cpC; ncpD = cpD;
+    ncoA = coA; ncoB = coB; ncoC = coC; ncoD = coD;
+    nepA = epA; nepB = epB; nepC = epC; nepD = epD;
+    neoA = eoA; neoB = eoB; neoC = eoC; neoD = eoD;
+    for (int t=0; t<turns; t++) {
+        rotate_left(ncpA, ncpB, ncpC, ncpD);
+        rotate_left(ncoA, ncoB, ncoC, ncoD);
+        rotate_left(nepA, nepB, nepC, nepD);
+        rotate_left(neoA, neoB, neoC, neoD);
+    }
+
 }
 
 // *************************************************************
@@ -808,11 +803,41 @@ bool rubik::pos_rotate::fire(const MEDDLY::minterm &curr,
                         MEDDLY::minterm &next)
 {
     next.setFrom(curr);
-    for (int t=0; t<turns; t++) {
-        rotate_pieces(cpA, cpB, cpC, cpD, next);
-        rotate_pieces(epA, epB, epC, epD, next);
-        rotate_orientations(coA, coB, coC, coD, next);
-        flip_orientations(eoA, eoB, eoC, eoD, next);
+    //
+    // Corner pieces
+    //
+    if (cpA && cpB && cpC && cpD) {
+        next.setVar(ncpA, curr.getVar(cpA));
+        next.setVar(ncpB, curr.getVar(cpB));
+        next.setVar(ncpC, curr.getVar(cpC));
+        next.setVar(ncpD, curr.getVar(cpD));
+    }
+    //
+    // Corner orientations
+    //
+    if (coA && coB && coC && coD) {
+        next.setVar(ncoA, reorient(curr.getVar(coA), AtoBrot));
+        next.setVar(ncoB, reorient(curr.getVar(coB), BtoCrot));
+        next.setVar(ncoC, reorient(curr.getVar(coC), AtoBrot));
+        next.setVar(ncoD, reorient(curr.getVar(coD), BtoCrot));
+    }
+    //
+    // Edge pieces
+    //
+    if (epA && epB && epC && epD) {
+        next.setVar(nepA, curr.getVar(epA));
+        next.setVar(nepB, curr.getVar(epB));
+        next.setVar(nepC, curr.getVar(epC));
+        next.setVar(nepD, curr.getVar(epD));
+    }
+    //
+    // Edge orientations
+    //
+    if (eoA && eoB && eoC && eoD) {
+        next.setVar(neoA, flip(curr.getVar(eoA)));
+        next.setVar(neoB, flip(curr.getVar(eoB)));
+        next.setVar(neoC, flip(curr.getVar(eoC)));
+        next.setVar(neoD, flip(curr.getVar(eoD)));
     }
     return true;
 }
@@ -821,36 +846,6 @@ bool rubik::pos_rotate::fire(const MEDDLY::minterm &curr,
 
 bool rubik::pos_rotate::build_nsf(MEDDLY::dd_edge &R)
 {
-    int ncpA = -cpA;
-    int ncpB = -cpB;
-    int ncpC = -cpC;
-    int ncpD = -cpD;
-    int ncoA = -coA;
-    int ncoB = -coB;
-    int ncoC = -coC;
-    int ncoD = -coD;
-    int nepA = -epA;
-    int nepB = -epB;
-    int nepC = -epC;
-    int nepD = -epD;
-    int neoA = -eoA;
-    int neoB = -eoB;
-    int neoC = -eoC;
-    int neoD = -eoD;
-    for (int t=0; t<turns; t++) {
-        rotate_left(ncpA, ncpB, ncpC, ncpD);
-        rotate_left(ncoA, ncoB, ncoC, ncoD);
-        rotate_left(nepA, nepB, nepC, nepD);
-        rotate_left(neoA, neoB, neoC, neoD);
-    }
-
-    int ABrot = 0;
-    int BCrot = 0;
-    if ((1==turns) || (3==turns)) {
-        ABrot = AtoBrot;
-        BCrot = BtoCrot;
-    }
-
     //
     // build don't change set
     //
@@ -899,49 +894,49 @@ bool rubik::pos_rotate::build_nsf(MEDDLY::dd_edge &R)
 
     if (cpA && cpB && cpC && cpD)
     {
-        xp_equals_y(ncpA, cpA, identity, r);
+        xp_equals_y(-ncpA, cpA, identity, r);
         R *= r;
-        xp_equals_y(ncpB, cpB, identity, r);
+        xp_equals_y(-ncpB, cpB, identity, r);
         R *= r;
-        xp_equals_y(ncpC, cpC, identity, r);
+        xp_equals_y(-ncpC, cpC, identity, r);
         R *= r;
-        xp_equals_y(ncpD, cpD, identity, r);
+        xp_equals_y(-ncpD, cpD, identity, r);
         R *= r;
     }
 
     if (coA && coB && coC && coD)
     {
-        xp_rotate_y(ncoA, coA, ABrot, identity, r);
+        xp_rotate_y(-ncoA, coA, AtoBrot, identity, r);
         R *= r;
-        xp_rotate_y(ncoB, coB, BCrot, identity, r);
+        xp_rotate_y(-ncoB, coB, BtoCrot, identity, r);
         R *= r;
-        xp_rotate_y(ncoC, coC, ABrot, identity, r);
+        xp_rotate_y(-ncoC, coC, AtoBrot, identity, r);
         R *= r;
-        xp_rotate_y(ncoD, coD, BCrot, identity, r);
+        xp_rotate_y(-ncoD, coD, BtoCrot, identity, r);
         R *= r;
     }
 
     if (epA && epB && epC && epD)
     {
-        xp_equals_y(nepA, epA, identity, r);
+        xp_equals_y(-nepA, epA, identity, r);
         R *= r;
-        xp_equals_y(nepB, epB, identity, r);
+        xp_equals_y(-nepB, epB, identity, r);
         R *= r;
-        xp_equals_y(nepC, epC, identity, r);
+        xp_equals_y(-nepC, epC, identity, r);
         R *= r;
-        xp_equals_y(nepD, epD, identity, r);
+        xp_equals_y(-nepD, epD, identity, r);
         R *= r;
     }
 
     if (eoA && eoB && eoC && eoD)
     {
-        xp_flip_y(neoA, eoA, identity, r);
+        xp_flip_y(-neoA, eoA, identity, r);
         R *= r;
-        xp_flip_y(neoB, eoB, identity, r);
+        xp_flip_y(-neoB, eoB, identity, r);
         R *= r;
-        xp_flip_y(neoC, eoC, identity, r);
+        xp_flip_y(-neoC, eoC, identity, r);
         R *= r;
-        xp_flip_y(neoD, eoD, identity, r);
+        xp_flip_y(-neoD, eoD, identity, r);
         R *= r;
     }
 
@@ -995,8 +990,8 @@ void rubik::pos_rotate::flip_orientations(int A, int B, int C, int D,
 // *                                                                *
 // ******************************************************************
 
-rubik::piece_rotate::piece_rotate(const char* name, char face, int _turns,
-        const std::vector <int> &ord) : rotate(name, face, _turns, ord)
+rubik::piece_rotate::piece_rotate(const char* name, char face, int turns,
+        const std::vector <int> &ord) : rotate(name, face, turns, ord)
 {
     //
     // Set the positions to update for 1 turn
@@ -1013,9 +1008,6 @@ rubik::piece_rotate::piece_rotate(const char* name, char face, int _turns,
             epB = UB_value;
             epC = UR_value;
             epD = UF_value;
-            // rotations
-            AtoBrot = 0;
-            BtoCrot = 0;
             return;
 
         case 'D':
@@ -1029,9 +1021,6 @@ rubik::piece_rotate::piece_rotate(const char* name, char face, int _turns,
             epB = DF_value;
             epC = DR_value;
             epD = DB_value;
-            // rotations
-            AtoBrot = 0;
-            BtoCrot = 0;
             return;
 
         case 'R':
@@ -1045,9 +1034,6 @@ rubik::piece_rotate::piece_rotate(const char* name, char face, int _turns,
             epB = RB_value;
             epC = DR_value;
             epD = RF_value;
-            // rotations
-            AtoBrot = 2;
-            BtoCrot = 1;
             return;
 
         case 'L':
@@ -1061,9 +1047,6 @@ rubik::piece_rotate::piece_rotate(const char* name, char face, int _turns,
             epB = UL_value;
             epC = LF_value;
             epD = DL_value;
-            // rotations
-            AtoBrot = 2;
-            BtoCrot = 1;
             return;
 
         case 'F':
@@ -1077,9 +1060,6 @@ rubik::piece_rotate::piece_rotate(const char* name, char face, int _turns,
             epB = UF_value;
             epC = RF_value;
             epD = DF_value;
-            // rotations
-            AtoBrot = 2;
-            BtoCrot = 1;
             return;
 
         case 'B':
@@ -1093,9 +1073,6 @@ rubik::piece_rotate::piece_rotate(const char* name, char face, int _turns,
             epB = LB_value;
             epC = DB_value;
             epD = RB_value;
-            // rotations
-            AtoBrot = 2;
-            BtoCrot = 1;
             return;
 
         default:
