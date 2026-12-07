@@ -46,9 +46,40 @@
 
 using namespace MEDDLY;
 
-// #define TEST_EVENTS
+#define TEST_EVENTS
 // #define DEBUG_EVENTS
 
+//
+// OLD Rubik ids
+//
+// corners
+//      0: U, L, F
+//      1: U, R, F
+//      2: U, R, B
+//      3: U, L, B
+//      4: D, L, F
+//      5: D, R, F
+//      6: D, R, B
+//      7: D, L, B
+//
+//  edges
+//      0: U,F
+//      1: U,R
+//      2: U,B
+//      3: U,L
+//      4: L,F
+//      5: R,F
+//      6: R,B
+//      7: L,B
+//      8: D,F
+//      9: D,R
+//     10: D,B
+//     11: D,L
+//
+// OLD Rubik order for edges:
+//      3, 2, 1, 4, 7, 6, 5, 9, 8, 11, 10, 12,
+// OLD Rubik order for corners:
+//      15, 14, 13, 16, 17, 18, 19, 20,
 
 /*
     Variable names.
@@ -60,42 +91,71 @@ const unsigned var_UFL_piece    = 0;
 const unsigned var_URF_piece    = 1;
 const unsigned var_UBR_piece    = 2;
 const unsigned var_ULB_piece    = 3;
-const unsigned var_DBL_piece    = 4;
-const unsigned var_DRB_piece    = 5;
-const unsigned var_DFR_piece    = 6;
-const unsigned var_DLF_piece    = 7;
-const unsigned var_UL_piece     = 8;
-const unsigned var_UF_piece     = 9;
-const unsigned var_UR_piece     = 10;
-const unsigned var_UB_piece     = 11;
-const unsigned var_RB_piece     = 12;
+const unsigned var_DLF_piece    = 4;
+const unsigned var_DFR_piece    = 5;
+const unsigned var_DRB_piece    = 6;
+const unsigned var_DBL_piece    = 7;
+
+const unsigned var_UF_piece     = 8;
+const unsigned var_UR_piece     = 9;
+const unsigned var_UB_piece     = 10;
+const unsigned var_UL_piece     = 11;
+const unsigned var_LF_piece     = 12;
 const unsigned var_RF_piece     = 13;
-const unsigned var_LB_piece     = 14;
-const unsigned var_LF_piece     = 15;
-const unsigned var_DL_piece     = 16;
-const unsigned var_DF_piece     = 17;
-const unsigned var_DR_piece     = 18;
-const unsigned var_DB_piece     = 19;
+const unsigned var_RB_piece     = 14;
+const unsigned var_LB_piece     = 15;
+const unsigned var_DF_piece     = 16;
+const unsigned var_DR_piece     = 17;
+const unsigned var_DB_piece     = 18;
+const unsigned var_DL_piece     = 19;
+
 const unsigned var_UFL_orient   = 20;
 const unsigned var_URF_orient   = 21;
 const unsigned var_UBR_orient   = 22;
 const unsigned var_ULB_orient   = 23;
-const unsigned var_DBL_orient   = 24;
-const unsigned var_DRB_orient   = 25;
-const unsigned var_DFR_orient   = 26;
-const unsigned var_DLF_orient   = 27;
-const unsigned var_UL_orient    = 28;
-const unsigned var_UF_orient    = 29;
-const unsigned var_UR_orient    = 30;
-const unsigned var_UB_orient    = 31;
-const unsigned var_RB_orient    = 32;
+const unsigned var_DLF_orient   = 24;
+const unsigned var_DFR_orient   = 25;
+const unsigned var_DRB_orient   = 26;
+const unsigned var_DBL_orient   = 27;
+
+const unsigned var_UF_orient    = 28;
+const unsigned var_UR_orient    = 29;
+const unsigned var_UB_orient    = 30;
+const unsigned var_UL_orient    = 31;
+const unsigned var_LF_orient    = 32;
 const unsigned var_RF_orient    = 33;
-const unsigned var_LB_orient    = 34;
-const unsigned var_LF_orient    = 35;
-const unsigned var_DL_orient    = 36;
-const unsigned var_DF_orient    = 37;
-const unsigned var_DR_orient    = 38;
-const unsigned var_DB_orient    = 39;
+const unsigned var_RB_orient    = 34;
+const unsigned var_LB_orient    = 35;
+const unsigned var_DF_orient    = 36;
+const unsigned var_DR_orient    = 37;
+const unsigned var_DB_orient    = 38;
+const unsigned var_DL_orient    = 39;
+
+/*
+    Piece / position values.
+*/
+const unsigned UFL_value = var_UFL_piece;
+const unsigned URF_value = var_URF_piece;
+const unsigned UBR_value = var_UBR_piece;
+const unsigned ULB_value = var_ULB_piece;
+const unsigned DLF_value = var_DLF_piece;
+const unsigned DFR_value = var_DFR_piece;
+const unsigned DRB_value = var_DRB_piece;
+const unsigned DBL_value = var_DBL_piece;
+
+const unsigned UF_value = var_UF_piece - 8;
+const unsigned UR_value = var_UR_piece - 8;
+const unsigned UB_value = var_UB_piece - 8;
+const unsigned UL_value = var_UL_piece - 8;
+const unsigned LF_value = var_LF_piece - 8;
+const unsigned RF_value = var_RF_piece - 8;
+const unsigned RB_value = var_RB_piece - 8;
+const unsigned LB_value = var_LB_piece - 8;
+const unsigned DF_value = var_DF_piece - 8;
+const unsigned DR_value = var_DR_piece - 8;
+const unsigned DB_value = var_DB_piece - 8;
+const unsigned DL_value = var_DL_piece - 8;
+
 
 /*
     Piece/variable names.
@@ -105,15 +165,18 @@ const unsigned var_DB_orient    = 39;
  */
 const char* const var_names[] = {
     "UFL",      "URF",      "UBR",      "ULB",
-    "DBL",      "DRB",      "DFR",      "DLF",
-    "UL",       "UF",       "UR",       "UB",
-    "RB",       "RF",       "LB",       "LF",
-    "DL",       "DF",       "DR",       "DB",
+    "DLF",      "DFR",      "DRB",      "DBL",
+
+    "UF",       "UR",       "UB",       "UL",
+    "LF",       "RF",       "RB",       "LB",
+    "DF",       "DR",       "DB",       "DL",
+
     "orUFL",    "orURF",    "orUBR",    "orULB",
-    "orDBL",    "orDRB",    "orDFR",    "orDLF",
-    "orUL",     "orUF",     "orUR",     "orUB",
-    "orRB",     "orRF",     "orLB",     "orLF",
-    "orDL",     "orDF",     "orDR",     "orDB"
+    "orDLF",    "orDFR",    "orDRB",    "orDBL",
+
+    "orUF",     "orUR",     "orUB",     "orUL",
+    "orLF",     "orRF",     "orRB",     "orLB",
+    "orDF",     "orDR",     "orDB",     "orDL"
 };
 
 /*
@@ -136,85 +199,84 @@ const int tile_pos[20][3] = {
     { 8, 27, 20},   // URF
     { 2, 36, 29},   // UBR
     { 0,  9, 38},   // ULB
-    {51, 44, 15},   // DBL
-    {53, 35, 42},   // DRB
-    {47, 26, 33},   // DFR
     {45, 17, 24},   // DLF
+    {47, 26, 33},   // DFR
+    {53, 35, 42},   // DRB
+    {51, 44, 15},   // DBL
 
-    { 3, 10, -1},   // UL
     { 7, 19, -1},   // UF
     { 5, 28, -1},   // UR
     { 1, 37, -1},   // UB
-    {32, 39, -1},   // RB
-    {30, 23, -1},   // RF
-    {12, 41, -1},   // LB
+    { 3, 10, -1},   // UL
     {14, 21, -1},   // LF
-    {48, 16, -1},   // DL
+    {30, 23, -1},   // RF
+    {32, 39, -1},   // RB
+    {12, 41, -1},   // LB
     {46, 25, -1},   // DF
     {50, 34, -1},   // DR
-    {52, 43, -1}    // DB
+    {52, 43, -1},   // DB
+    {48, 16, -1}    // DL
 };
 
 //
 // Which level does each variable (using global naming above) belong to
 //
 static const unsigned old_order[] = {
-     6,     // UFL_piece
-     4,     // URF_piece
-     2,     // UBR_piece
-     8,     // ULB_piece
-    14,     // DBL_piece
-    12,     // DRB_piece
-    10,     // DFR_piece
-    18,     // DLF_piece
+    30,     // UFL_piece    15
+    28,     // URF_piece    14
+    26,     // UBR_piece    13
+    32,     // ULB_piece    16
+    34,     // DLF_piece    17
+    36,     // DFR_piece    18
+    38,     // DRB_piece    19
+    40,     // DBL_piece    20
 
-    16,     // UL_piece
-    22,     // UF_piece
-    20,     // UR_piece
-    24,     // UB_piece
-    30,     // RB_piece
-    28,     // RF_piece
-    26,     // LB_piece
-    32,     // LF_piece
-    34,     // DL_piece
-    36,     // DF_piece
-    38,     // DR_piece
-    40,     // DB_piece
+     6,     // UF_piece     3
+     4,     // UR_piece     2
+     2,     // UB_piece     1
+     8,     // UL_piece     4
+    14,     // LF_piece     7
+    12,     // RF_piece     6
+    10,     // RB_piece     5
+    18,     // LB_piece     9
+    16,     // DF_piece     8
+    22,     // DR_piece     11
+    20,     // DB_piece     10
+    24,     // DL_piece     12
 
-     5,     // UFL_orient
-     3,     // URF_orient
-     1,     // UBR_orient
-     7,     // ULB_orient
-    13,     // DBL_orient
-    11,     // DRB_orient
-     9,     // DFR_orient
-    17,     // DLF_orient
+    29,     // UFL_orient   15
+    27,     // URF_orient   14
+    25,     // UBR_orient   13
+    31,     // ULB_orient   16
+    33,     // DLF_orient   17
+    35,     // DFR_orient   18
+    37,     // DRB_orient   19
+    39,     // DBL_orient   20
 
-    15,     // UL_orient
-    21,     // UF_orient
-    19,     // UR_orient
-    23,     // UB_orient
-    29,     // RB_orient
-    27,     // RF_orient
-    25,     // LB_orient
-    31,     // LF_orient
-    33,     // DL_orient
-    35,     // DF_orient
-    37,     // DR_orient
-    39,     // DB_orient
+     5,     // UF_orient    3
+     3,     // UR_orient    2
+     1,     // UB_orient    1
+     7,     // UL_orient    4
+    13,     // LF_orient    7
+    11,     // RF_orient    6
+     9,     // RB_orient    5
+    17,     // LB_orient    9
+    15,     // DF_orient    8
+    21,     // DR_orient    11
+    19,     // DB_orient    10
+    23      // DL_orient    12
 };
 
 
 class rubik : public rsgen_model {
     public:
+        ///
         /// Rotation event base class
+        ///
         class rotate : public rsgen_model::event {
             protected:
                 const std::vector <int> &order;
-                char face;  // U, D, F, B, L, R
                 int turns;  // 1: clockwise, 2: flip, 3: counter clockwise
-                // char face_axis; // 'x', 'y', or 'z'
-
                 bool flip_edges;
             public:
                 rotate(const char* name, char face, int turns,
@@ -269,21 +331,33 @@ class rubik : public rsgen_model {
                     return flip_edges ? 1-v : v;
                 }
 
+                // D <- C <- B <- A <- D
+                static inline void rotate_left(int &D, int &C, int &B, int &A)
+                {
+                    int t = D;
+                    D = C;
+                    C = B;
+                    B = A;
+                    A = t;
+                }
+
         };  // class rotate
 
+        ///
         /// Rotations for encoding: for each position, which piece is there
+        ///
         class pos_rotate : public rotate {
                 // 1 rotation will do A -> B -> C -> D -> A
                 // 2 rotations will do A -> C -> A; B -> D -> B
                 // 3 rotations will do A -> D -> C -> B -> A
 
-                // Corner pieces (actual levels, or 0 if disabled)
+                // Corner vars (actual levels, or 0 if disabled)
                 int cpA, cpB, cpC, cpD;
-                // Corner orientations (actual levels, or 0 if disabled)
+                // Corner orientation vars (actual levels, or 0 if disabled)
                 int coA, coB, coC, coD;
-                // Edge pieces (actual levels, or 0 if disabled)
+                // Edge vars (actual levels, or 0 if disabled)
                 int epA, epB, epC, epD;
-                // Edge orientations (actual levels, or 0 if disabled)
+                // Edge orientation vars (actual levels, or 0 if disabled)
                 int eoA, eoB, eoC, eoD;
 
                 // How to rotate A->B orientations
@@ -308,16 +382,40 @@ class rubik : public rsgen_model {
                 void flip_orientations(int A, int B, int C, int D,
                         minterm &x);
 
-                static inline void rotate_levels(int &D, int &C, int &B, int &A)
-                {
-                    int t = D;
-                    D = C;
-                    C = B;
-                    B = A;
-                    A = t;
-                }
         };
 
+        ///
+        /// Rotations for encoding: for each position, which piece is there
+        ///
+        class piece_rotate : public rotate {
+                // 1 rotation will do A -> B -> C -> D -> A
+                // 2 rotations will do A -> C -> A; B -> D -> B
+                // 3 rotations will do A -> D -> C -> B -> A
+
+                // Corner positions (-1 if we want to ignore them)
+                int cpA, cpB, cpC, cpD;
+                // Edge positions (-1 if we want to ignore them)
+                int epA, epB, epC, epD;
+
+                // How to rotate A->B orientations
+                int AtoBrot;
+                // How to rotate B->C orientations
+                int BtoCrot;
+
+            public:
+                piece_rotate(const char* name, char face, int turns,
+                        const std::vector <int> &ord);
+
+                virtual bool fire(const MEDDLY::minterm &curr,
+                        MEDDLY::minterm &);
+
+                virtual bool build_nsf(MEDDLY::dd_edge &R);
+        };
+
+
+    //
+    // Main model object
+    //
     public:
         rubik();
 
@@ -369,10 +467,9 @@ class rubik : public rsgen_model {
 // *                                                                *
 // ******************************************************************
 
-rubik::rotate::rotate(const char* name, char _face, int _turns,
+rubik::rotate::rotate(const char* name, char face, int _turns,
         const std::vector <int> &ord) : event(name), order(ord)
 {
-    face = _face;
     turns = _turns;
     assert(turns>0);
     assert(turns<4);
@@ -537,8 +634,8 @@ void rubik::rotate::xp_flip_y(int xp_lvl, int y_lvl,
 // *                                                                *
 // ******************************************************************
 
-rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
-        const std::vector <int> &ord) : rotate(name, _face, _turns, ord)
+rubik::pos_rotate::pos_rotate(const char* name, char face, int _turns,
+        const std::vector <int> &ord) : rotate(name, face, _turns, ord)
 {
     //
     // Set the pieces to be rotated for 1 turn
@@ -568,7 +665,7 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
             // rotations
             AtoBrot = 0;
             BtoCrot = 0;
-            return;
+            break;
 
         case 'D':
             // corner pieces
@@ -594,7 +691,7 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
             // rotations
             AtoBrot = 0;
             BtoCrot = 0;
-            return;
+            break;
 
         case 'R':
             // corner pieces
@@ -620,7 +717,7 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
             // rotations
             AtoBrot = 2;
             BtoCrot = 1;
-            return;
+            break;
 
         case 'L':
             // corner pieces
@@ -646,7 +743,7 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
             // rotations
             AtoBrot = 2;
             BtoCrot = 1;
-            return;
+            break;
 
         case 'F':
             // corner pieces
@@ -672,7 +769,7 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
             // rotations
             AtoBrot = 2;
             BtoCrot = 1;
-            return;
+            break;
 
         case 'B':
             // corner pieces
@@ -698,7 +795,7 @@ rubik::pos_rotate::pos_rotate(const char* name, char _face, int _turns,
             // rotations
             AtoBrot = 2;
             BtoCrot = 1;
-            return;
+            break;
 
         default:
             assert(false);
@@ -741,10 +838,10 @@ bool rubik::pos_rotate::build_nsf(MEDDLY::dd_edge &R)
     int neoC = -eoC;
     int neoD = -eoD;
     for (int t=0; t<turns; t++) {
-        rotate_levels(ncpA, ncpB, ncpC, ncpD);
-        rotate_levels(ncoA, ncoB, ncoC, ncoD);
-        rotate_levels(nepA, nepB, nepC, nepD);
-        rotate_levels(neoA, neoB, neoC, neoD);
+        rotate_left(ncpA, ncpB, ncpC, ncpD);
+        rotate_left(ncoA, ncoB, ncoC, ncoD);
+        rotate_left(nepA, nepB, nepC, nepD);
+        rotate_left(neoA, neoB, neoC, neoD);
     }
 
     int ABrot = 0;
@@ -894,6 +991,135 @@ void rubik::pos_rotate::flip_orientations(int A, int B, int C, int D,
 
 // ******************************************************************
 // *                                                                *
+// *                  rubik::piece_rotate  methods                  *
+// *                                                                *
+// ******************************************************************
+
+rubik::piece_rotate::piece_rotate(const char* name, char face, int _turns,
+        const std::vector <int> &ord) : rotate(name, face, _turns, ord)
+{
+    //
+    // Set the positions to update for 1 turn
+    //
+    switch (face) {
+        case 'U':
+            // corner pieces
+            cpA = UFL_value;
+            cpB = ULB_value;
+            cpC = UBR_value;
+            cpD = URF_value;
+            // edge pieces
+            epA = UL_value;
+            epB = UB_value;
+            epC = UR_value;
+            epD = UF_value;
+            // rotations
+            AtoBrot = 0;
+            BtoCrot = 0;
+            return;
+
+        case 'D':
+            // corner pieces
+            cpA = DLF_value;
+            cpB = DFR_value;
+            cpC = DRB_value;
+            cpD = DBL_value;
+            // edge pieces
+            epA = DL_value;
+            epB = DF_value;
+            epC = DR_value;
+            epD = DB_value;
+            // rotations
+            AtoBrot = 0;
+            BtoCrot = 0;
+            return;
+
+        case 'R':
+            // corner pieces
+            cpA = URF_value;
+            cpB = UBR_value;
+            cpC = DRB_value;
+            cpD = DFR_value;
+            // edge pieces
+            epA = UR_value;
+            epB = RB_value;
+            epC = DR_value;
+            epD = RF_value;
+            // rotations
+            AtoBrot = 2;
+            BtoCrot = 1;
+            return;
+
+        case 'L':
+            // corner pieces
+            cpA = ULB_value;
+            cpB = UFL_value;
+            cpC = DLF_value;
+            cpD = DBL_value;
+            // edge pieces
+            epA = LB_value;
+            epB = UL_value;
+            epC = LF_value;
+            epD = DL_value;
+            // rotations
+            AtoBrot = 2;
+            BtoCrot = 1;
+            return;
+
+        case 'F':
+            // corner pieces
+            cpA = UFL_value;
+            cpB = URF_value;
+            cpC = DFR_value;
+            cpD = DLF_value;
+            // edge pieces
+            epA = LF_value;
+            epB = UF_value;
+            epC = RF_value;
+            epD = DF_value;
+            // rotations
+            AtoBrot = 2;
+            BtoCrot = 1;
+            return;
+
+        case 'B':
+            // corner pieces
+            cpA = UBR_value;
+            cpB = ULB_value;
+            cpC = DBL_value;
+            cpD = DRB_value;
+            // edge pieces
+            epA = UB_value;
+            epB = LB_value;
+            epC = DB_value;
+            epD = RB_value;
+            // rotations
+            AtoBrot = 2;
+            BtoCrot = 1;
+            return;
+
+        default:
+            assert(false);
+    }
+}
+
+// *************************************************************
+
+bool rubik::piece_rotate::fire(const MEDDLY::minterm &curr,
+                        MEDDLY::minterm &next)
+{
+    return false;
+}
+
+// *************************************************************
+
+bool rubik::piece_rotate::build_nsf(MEDDLY::dd_edge &R)
+{
+    return false;
+}
+
+// ******************************************************************
+// *                                                                *
 // *                         rubik  methods                         *
 // *                                                                *
 // ******************************************************************
@@ -995,8 +1221,8 @@ void rubik::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "-2", "Model a 2x2x2 cube.");
     show_switch(out, "-3", "Model a 3x3x3 cube (default).");
     out << "\n";
-    show_switch(out, "-pos", "System state is, for each position, which piece is there (plus its orientation information).");
-    show_switch(out, "-piece", "System state is, for each piece, where is it (plus its orientation information).");
+    show_switch(out, "-pos", "System state is, for each position, which piece is there, and how is it oriented.");
+    show_switch(out, "-piece", "System state is, for each piece, where is it, and how is it oriented.");
     out << "\n";
     show_switch(out, "-encodeP", "Encode pieces only; no orientations.");
     show_switch(out, "-encodeO", "Encode orientations only; no peices.");
