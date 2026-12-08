@@ -1550,6 +1550,11 @@ bool rubik::build_model(MEDDLY::output &out)
     }
 
     out << "Initializing " << size << 'x' << size << "x" << size << " model\n";
+    if (for_each_pos_what_cubie) {
+        out << "State is: for each position, which piece is there, and how is it oriented\n";
+    } else {
+        out << "State is: for each piece, where is it, and how is it oriented\n";
+    }
 
     //
     // Make all variables we need
