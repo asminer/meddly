@@ -46,7 +46,7 @@
 
 using namespace MEDDLY;
 
-#define TEST_EVENTS
+// #define TEST_EVENTS
 // #define DEBUG_EVENTS
 
 //
@@ -409,6 +409,54 @@ class rubik : public rsgen_model {
                         MEDDLY::minterm &);
 
                 virtual bool build_nsf(MEDDLY::dd_edge &R);
+
+            protected:
+                inline void add_corner_deltas(MEDDLY::minterm_coll &mtc,
+                       int k1, int f1, int t1, int k2, int delta) const
+                {
+                    if (0==k2 || 0==delta) {
+                        mtc.unused().setAllVars(DONT_CARE, DONT_CARE);
+                        mtc.unused().setVars(k1, f1, t1);
+                        if (k2) {
+                            mtc.unused().setVars(k2, DONT_CARE, DONT_CHANGE);
+                        }
+                        mtc.pushUnused();
+                        return;
+                    }
+                    mtc.unused().setAllVars(DONT_CARE, DONT_CARE);
+                    mtc.unused().setVars(k1, f1, t1);
+                    mtc.unused().setVars(k2, 0, delta);
+                    mtc.pushUnused();
+                    mtc.unused().setAllVars(DONT_CARE, DONT_CARE);
+                    mtc.unused().setVars(k1, f1, t1);
+                    mtc.unused().setVars(k2, 1, (1+delta)%3);
+                    mtc.pushUnused();
+                    mtc.unused().setAllVars(DONT_CARE, DONT_CARE);
+                    mtc.unused().setVars(k1, f1, t1);
+                    mtc.unused().setVars(k2, 2, (2+delta)%3);
+                    mtc.pushUnused();
+                }
+                inline void add_edge_deltas(MEDDLY::minterm_coll &mtc,
+                       int k1, int f1, int t1, int k2, bool flip) const
+                {
+                    if (0==k2 || 0==flip) {
+                        mtc.unused().setAllVars(DONT_CARE, DONT_CARE);
+                        mtc.unused().setVars(k1, f1, t1);
+                        if (k2) {
+                            mtc.unused().setVars(k2, DONT_CARE, DONT_CHANGE);
+                        }
+                        mtc.pushUnused();
+                        return;
+                    }
+                    mtc.unused().setAllVars(DONT_CARE, DONT_CARE);
+                    mtc.unused().setVars(k1, f1, t1);
+                    mtc.unused().setVars(k2, 0, 1);
+                    mtc.pushUnused();
+                    mtc.unused().setAllVars(DONT_CARE, DONT_CARE);
+                    mtc.unused().setVars(k1, f1, t1);
+                    mtc.unused().setVars(k2, 1, 0);
+                    mtc.pushUnused();
+                }
         };
 
 
@@ -1135,7 +1183,227 @@ bool rubik::piece_rotate::fire(const MEDDLY::minterm &curr,
 
 bool rubik::piece_rotate::build_nsf(MEDDLY::dd_edge &R)
 {
-    return false;
+    using namespace MEDDLY;
+
+    forest* mxd = R.getForest();
+    if (!mxd) return false;
+
+    //
+    // For each level, what type of variable is it?
+    //
+    std::vector <char> levtype(1+order.size());
+    for (unsigned i=0; i<8; i++) {
+        const int pi = order[i];
+        const int oi = order[20+i];
+        assert(0==oi || oi == pi-1 );
+        levtype[pi] = 'C';
+        levtype[oi] = 'c';
+    }
+    for (unsigned i=8; i<20; i++) {
+        const int pi = order[i];
+        const int oi = order[20+i];
+        assert(0==oi || oi == pi-1 );
+        levtype[pi] = 'E';
+        levtype[oi] = 'e';
+    }
+
+#ifdef DEBUG_EVENTS
+    MEDDLY::ostream_output out(std::cout);
+    out << "Building event " << get_name() << "\n";
+#endif
+
+    // main root node
+    node_handle root = mxd->handleForValue(true);
+    // root node for changing orientation A to B
+    node_handle rotab = root;
+    // root node for changing orientation B to C
+    node_handle rotbc = root;
+
+    // unprimed level node
+    unpacked_node* Uun = nullptr;
+    // primed level node
+    unpacked_node* Upr = nullptr;
+
+    // down edge
+    edge_value ev;
+    //
+    node_handle dn;
+
+    for (int k=1; k<=int(mxd->getNumVariables()); k++) {
+#ifdef DEBUG_EVENTS
+        out << "    Level " << k << " type " << levtype[k] << "\n";
+#endif
+        if ('C' == levtype[k]) {
+            // corner piece
+            Uun = unpacked_node::newWritable(mxd, k, FULL_ONLY);
+            for (int i=0; i<int(Uun->getSize()); i++) {
+                // values that change
+                if (i == cpA) {
+                    Upr = unpacked_node::newWritable(mxd, -k, 1, SPARSE_ONLY);
+                    Upr->setSparse(0, ncpA, mxd->linkNode(rotab));
+                    mxd->createReducedNode(Upr, ev, dn);
+                    assert(ev.isVoid());
+                    Uun->setFull(i, dn);
+                    continue;
+                }
+                if (i == cpB) {
+                    Upr = unpacked_node::newWritable(mxd, -k, 1, SPARSE_ONLY);
+                    Upr->setSparse(0, ncpB, mxd->linkNode(rotbc));
+                    mxd->createReducedNode(Upr, ev, dn);
+                    assert(ev.isVoid());
+                    Uun->setFull(i, dn);
+                    continue;
+                }
+                if (i == cpC) {
+                    Upr = unpacked_node::newWritable(mxd, -k, 1, SPARSE_ONLY);
+                    Upr->setSparse(0, ncpC, mxd->linkNode(rotab));
+                    mxd->createReducedNode(Upr, ev, dn);
+                    assert(ev.isVoid());
+                    Uun->setFull(i, dn);
+                    continue;
+                }
+                if (i == cpD) {
+                    Upr = unpacked_node::newWritable(mxd, -k, 1, SPARSE_ONLY);
+                    Upr->setSparse(0, ncpD, mxd->linkNode(rotbc));
+                    mxd->createReducedNode(Upr, ev, dn);
+                    assert(ev.isVoid());
+                    Uun->setFull(i, dn);
+                    continue;
+                }
+                // values that don't change
+                Uun->setFull(i, mxd->linkNode(root));
+            }
+            mxd->createReducedNode(Uun, ev, dn);
+            assert(ev.isVoid());
+
+            mxd->unlinkNode(root);
+            mxd->unlinkNode(rotab);
+            mxd->unlinkNode(rotbc);
+
+            root = dn;
+            rotab = mxd->linkNode(root);
+            rotbc = mxd->linkNode(root);
+            continue;
+            // done corner piece
+        }
+        if ('E' == levtype[k]) {
+            // edge piece
+            Uun = unpacked_node::newWritable(mxd, k, FULL_ONLY);
+            for (int i=0; i<int(Uun->getSize()); i++) {
+                // values that change
+                if (i == epA) {
+                    Upr = unpacked_node::newWritable(mxd, -k, 1, SPARSE_ONLY);
+                    Upr->setSparse(0, nepA, mxd->linkNode(rotab));
+                    mxd->createReducedNode(Upr, ev, dn);
+                    assert(ev.isVoid());
+                    Uun->setFull(i, dn);
+                    continue;
+                }
+                if (i == epB) {
+                    Upr = unpacked_node::newWritable(mxd, -k, 1, SPARSE_ONLY);
+                    Upr->setSparse(0, nepB, mxd->linkNode(rotbc));
+                    mxd->createReducedNode(Upr, ev, dn);
+                    assert(ev.isVoid());
+                    Uun->setFull(i, dn);
+                    continue;
+                }
+                if (i == epC) {
+                    Upr = unpacked_node::newWritable(mxd, -k, 1, SPARSE_ONLY);
+                    Upr->setSparse(0, nepC, mxd->linkNode(rotab));
+                    mxd->createReducedNode(Upr, ev, dn);
+                    assert(ev.isVoid());
+                    Uun->setFull(i, dn);
+                    continue;
+                }
+                if (i == epD) {
+                    Upr = unpacked_node::newWritable(mxd, -k, 1, SPARSE_ONLY);
+                    Upr->setSparse(0, nepD, mxd->linkNode(rotbc));
+                    mxd->createReducedNode(Upr, ev, dn);
+                    assert(ev.isVoid());
+                    Uun->setFull(i, dn);
+                    continue;
+                }
+                // values that don't change
+                Uun->setFull(i, mxd->linkNode(root));
+            }
+            mxd->createReducedNode(Uun, ev, dn);
+            assert(ev.isVoid());
+
+            mxd->unlinkNode(root);
+            mxd->unlinkNode(rotab);
+            mxd->unlinkNode(rotbc);
+
+            root = dn;
+            rotab = mxd->linkNode(root);
+            rotbc = mxd->linkNode(root);
+            continue;
+            // done edge piece
+        }
+        if ('c' == levtype[k]) {
+            // corner orientation
+            if (0==AtoBrot && 0==BtoCrot) continue;
+
+            // make the AtoB rotation
+            Uun = unpacked_node::newWritable(mxd, k, FULL_ONLY);
+            for (int i=0; i<3; i++) {
+                Upr = unpacked_node::newWritable(mxd, -k, 1, SPARSE_ONLY);
+                Upr->setSparse(0, (i+AtoBrot)%3, mxd->linkNode(root));
+                mxd->createReducedNode(Upr, ev, dn);
+                assert(ev.isVoid());
+                Uun->setFull(i, dn);
+            }
+            mxd->createReducedNode(Uun, ev, dn);
+            assert(ev.isVoid());
+            mxd->unlinkNode(rotab);
+            rotab = dn;
+
+            // make the BtoC rotation
+            Uun = unpacked_node::newWritable(mxd, k, FULL_ONLY);
+            for (int i=0; i<3; i++) {
+                Upr = unpacked_node::newWritable(mxd, -k, 1, SPARSE_ONLY);
+                Upr->setSparse(0, (i+BtoCrot)%3, mxd->linkNode(root));
+                mxd->createReducedNode(Upr, ev, dn);
+                assert(ev.isVoid());
+                Uun->setFull(i, dn);
+            }
+            mxd->createReducedNode(Uun, ev, dn);
+            assert(ev.isVoid());
+            mxd->unlinkNode(rotbc);
+            rotbc = dn;
+
+            // done corner orientation
+            continue;
+        }
+        if ('e' == levtype[k]) {
+            // edge orientation
+            if (!flip_edges) continue;
+
+            Uun = unpacked_node::newWritable(mxd, k, FULL_ONLY);
+            for (int i=0; i<2; i++) {
+                Upr = unpacked_node::newWritable(mxd, -k, 1, SPARSE_ONLY);
+                Upr->setSparse(0, 1-i, mxd->linkNode(root));
+                mxd->createReducedNode(Upr, ev, dn);
+                assert(ev.isVoid());
+                Uun->setFull(i, dn);
+            }
+            mxd->createReducedNode(Uun, ev, dn);
+            assert(ev.isVoid());
+
+            // don't change root
+
+            mxd->unlinkNode(rotab);
+            mxd->unlinkNode(rotbc);
+            rotab = dn;
+            rotbc = mxd->linkNode(dn);
+            continue;
+            // done edge orientation
+        }
+        assert(0);
+    }
+    mxd->unlinkNode(rotab);
+    mxd->unlinkNode(rotbc);
+    R.set(root);
+    return true;
 }
 
 // ******************************************************************
