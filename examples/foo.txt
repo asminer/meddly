@@ -1,5 +1,0 @@
-old 2x2x2 order
- [top, DLF, orDLF, DBL, orDBL, DRB, orDRB, DFR, orDFR, ULB, orULB, UFL, orUFL, URF, orURF, UBR, orUBR]
-
-old 3x3x3 order
-[top, DB, orDB, DR, orDR, DF, orDF, DL, orDL, LF, orLF, RB, orRB, RF, orRF, LB, orLB, UB, orUB, UF, orUF, UR, orUR, DLF, orDLF, UL, orUL, DBL, orDBL, DRB, orDRB, DFR, orDFR, ULB, orULB, UFL, orUFL, URF, orURF, UBR, orUBR]
