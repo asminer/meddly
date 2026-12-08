@@ -1415,11 +1415,14 @@ bool rubik::piece_rotate::build_nsf(MEDDLY::dd_edge &R)
 rubik::rubik() : varorder(40)
 {
     size = '3';
-    for_each_pos_what_cubie = true;
+    for_each_pos_what_cubie = false;
     encode = 'b';
 
     rot1 = rot2 = rot3 = false;
     rotA = true;
+
+    // use sat2
+    set_gen_method('2');
 }
 
 // *************************************************************
@@ -1506,21 +1509,21 @@ void rubik::show_usage(std::ostream &out, const char* arg0)
     show_description(out, "MODEL DESCRIPTION", "Model of Rubik's cube. Default is the 3x3x3 cube. There are options to limit moves, limit the cube state, and set the type of encoding used.");
 
     show_section(out, "MODEL ADJUSTMENTS");
-    show_switch(out, "-2", "Model a 2x2x2 cube.");
-    show_switch(out, "-3", "Model a 3x3x3 cube (default).");
+    show_switch(out, "-2", "Model a 2x2x2 cube", '2' == size);
+    show_switch(out, "-3", "Model a 3x3x3 cube", '3' == size);
     out << "\n";
-    show_switch(out, "-pos", "System state is, for each position, which piece is there, and how is it oriented.");
-    show_switch(out, "-piece", "System state is, for each piece, where is it, and how is it oriented.");
+    show_switch(out, "-pos", "System state is, for each position, which piece is there, and how is it oriented", for_each_pos_what_cubie);
+    show_switch(out, "-piece", "System state is, for each piece, where is it, and how is it oriented", !for_each_pos_what_cubie);
     out << "\n";
-    show_switch(out, "-encodeP", "Encode pieces only; no orientations.");
-    show_switch(out, "-encodeO", "Encode orientations only; no peices (-pos encoding only).");
-    show_switch(out, "-encodeB", "Encode pieces and orientations (default).");
+    show_switch(out, "-encodeP", "Encode pieces only; no orientations", 'p'==encode);
+    show_switch(out, "-encodeO", "Encode orientations only (requires -pos encoding); no piece information", 'o'==encode);
+    show_switch(out, "-encodeB", "Encode pieces and orientations", 'b'==encode);
 
     out << "\n";
-    show_switch(out, "-rot1", "Allow clockwise rotations.");
-    show_switch(out, "-rot2", "Allow flip rotations.");
-    show_switch(out, "-rot3", "Allow counter clockwise rotations.");
-    show_switch(out, "-rotA", "Allow all rotations (default).");
+    show_switch(out, "-rot1", "Allow clockwise rotations");
+    show_switch(out, "-rot2", "Allow flip rotations");
+    show_switch(out, "-rot3", "Allow counter clockwise rotations");
+    show_switch(out, "-rotA", "Allow all rotations (default)");
 
     // tbd - switches for turning off events
 

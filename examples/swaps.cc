@@ -310,8 +310,8 @@ void swapmodel::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "N", "number of array slots and unique numbers");
 
     show_section(out, "ENCODING OPTIONS");
-    show_switch(out, "-array", "System state is, for each array slot, which number is there. Slot #0 is the bottom DD variable, and slot #N-1 is the top DD variable.");
-    show_switch(out, "-number", "System state is, for each number, which array slot contains it. Number 0 is the bottom DD variable, and number N-1 is the top DD variable.");
+    show_switch(out, "-array", "System state is, for each array slot, which number is there. Slot #0 is the bottom DD variable, and slot #N-1 is the top DD variable", for_each_slot_which_number);
+    show_switch(out, "-number", "System state is, for each number, which array slot contains it. Number 0 is the bottom DD variable, and number N-1 is the top DD variable", !for_each_slot_which_number);
 
     rsgen_model::show_usage(out);
 }

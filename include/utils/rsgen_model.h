@@ -288,8 +288,12 @@ class rsgen_model {
         /// Options helper: show a switch and description
         /// (description lines are automatically split).
         /// switches should be 10 chars or fewer.
-        void show_switch(std::ostream &out, const char* sw, const char* desc)
-            const;
+        ///     @param  out     Output stream
+        ///     @param  sw      Switch name
+        ///     @param  desc    Description
+        ///     @param  def     If true, this is the default option.
+        void show_switch(std::ostream &out, const char* sw, const char* desc,
+                bool def=false) const;
 
 
         void gen_explicit(const MEDDLY::dd_edge &init, MEDDLY::dd_edge &RS);

@@ -148,8 +148,8 @@ void knight_tour::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "C", "Number of columns in the chess board");
 
     show_section(out, "TOUR TYPES");
-    show_switch(out, "-closed", "Only consider closed tours (end at the starting position). Default.");
-    show_switch(out, "-open", "Allow open tours starting from anywhere.");
+    show_switch(out, "-closed", "Only consider closed tours, that end at the starting position", closed);
+    show_switch(out, "-open", "Allow open tours starting from anywhere", !closed);
 
     rsgen_model::show_usage(out);
 }

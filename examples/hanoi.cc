@@ -187,8 +187,8 @@ void hanoi::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "rings", "number of rings");
 
     show_section(out, "ORDERING OPTIONS");
-    show_switch(out, "-o", "Order the variables so that the smallest ring is the bottom-most variable in the MDD (default).");
-    show_switch(out, "-O", "Order the variables so that the largest ring is the bottom-most variable in the MDD.");
+    show_switch(out, "-o", "Order the variables so that the smallest ring is the bottom-most variable in the MDD", !reverse_order);
+    show_switch(out, "-O", "Order the variables so that the largest ring is the bottom-most variable in the MDD", reverse_order);
 
     rsgen_model::show_usage(out);
 }

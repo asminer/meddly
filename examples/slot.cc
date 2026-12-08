@@ -79,7 +79,7 @@ void slotted::show_usage(std::ostream &out, const char* arg0)
 
 
     show_section(out, "SIZE PARAMETERS");
-    show_switch(out, "N", "Number of network nodes. The overall Petri net has 8N places and 8N transitions.");
+    show_switch(out, "N", "Number of network nodes. The overall Petri net has 8N places and 8N transitions");
 
     rsgen_model::show_usage(out);
 }

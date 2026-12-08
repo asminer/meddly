@@ -285,8 +285,8 @@ void tilemodel::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "C", "Number of columns, from 1 to 9");
 
     show_section(out, "ENCODING OPTIONS");
-    show_switch(out, "-pos", "Use a position-based encoding: for each position, which tile is there. Position #0 is the bottom DD variable, and position #RC-1 is the top DD variable.");
-    show_switch(out, "-tile", "Use a tile-based encoding: for each tile, where is it (default). The empty tile is the bottom DD variable, tile 1 is next, ..., tile RC-1 is the top DD variable.");
+    show_switch(out, "-pos", "Use a position-based encoding: for each position, which tile is there. Position #0 is the bottom DD variable, and position #RC-1 is the top DD variable", for_each_position_which_tile);
+    show_switch(out, "-tile", "Use a tile-based encoding: for each tile, where is it (default). The empty tile is the bottom DD variable, tile 1 is next, ..., tile RC-1 is the top DD variable", !for_each_position_which_tile);
 
     rsgen_model::show_usage(out);
 }

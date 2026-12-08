@@ -335,7 +335,7 @@ void cnstr_model::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "-small", "Add smallest constraint (in #nodes) first");
     show_switch(out, "-large", "Add largeest constraint (in #nodes) first");
     out << "\n";
-    show_switch(out, "-vL", "Set verbosity level. Range is 0 (super quiet, default) to 9 (super noisy).");
+    show_switch(out, "-vL", "Set verbosity level. Range is 0 (super quiet, default) to 9 (super noisy)");
 
     show_section(out, "GARBAGE COLLECTION");
     show_switch(out, "-ms", "mark and sweep");
@@ -343,22 +343,17 @@ void cnstr_model::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "-pess", "pessimistic reference counts");
 
     show_section(out, "FILE OUTPUT");
-    show_switch(out, "-ws file", "write the generated solution set (MDD) to file. Output filenames ending in .gz or .xz will be compressed.");
+    show_switch(out, "-ws file", "write the generated solution set (MDD) to file. Output filenames ending in .gz or .xz will be compressed");
 
     show_section(out, "DISPLAY SOLUTIONS");
-    show_switch(out, "-zero", "Do not show any solutions.");
-    show_switch(out, "-one",  "Show one of the solutions (if one exists).");
-    show_switch(out, "-all",  "Show all solutions.");
+    show_switch(out, "-zero", "Do not show any solutions");
+    show_switch(out, "-one",  "Show one of the solutions (if one exists)");
+    show_switch(out, "-all",  "Show all solutions");
 
 #ifdef HAVE_LIBGMP
     show_section(out, "CARDINALITY");
-    if (approx) {
-        show_switch(out, "-approx", "approximate cardinalities (default)");
-        show_switch(out, "-exact", "exact cardinalities");
-    } else {
-        show_switch(out, "-approx", "approximate cardinalities");
-        show_switch(out, "-exact", "exact cardinalities (default)");
-    }
+    show_switch(out, "-approx", "approximate cardinalities", approx);
+    show_switch(out, "-exact", "exact cardinalities", !approx);
 #endif
     out << "\n";
 }

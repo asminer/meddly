@@ -667,25 +667,25 @@ void rsgen_model::show_usage(std::ostream &out, const char* arg0)
 
     if (allow_generation_types) {
         show_section(out, "GENERATION TYPES");
-        show_switch(out, "-evdist", "build the distance function using EV+MDDs.");
-        show_switch(out, "-mtdist", "build the distance function using MTMDDs.");
-        show_switch(out, "-reach", "build the reachability set (default).");
+        show_switch(out, "-evdist", "build the distance function using EV+MDDs", '+' == set_type);
+        show_switch(out, "-mtdist", "build the distance function using MTMDDs", 'i' == set_type);
+        show_switch(out, "-reach", "build the reachability set", 'b' == set_type);
         out << "\n";
-        show_switch(out, "-fwd", "use forward generation (default).");
-        show_switch(out, "-bwd", "use backward generation.");
+        show_switch(out, "-fwd", "use forward generation", forwd);
+        show_switch(out, "-bwd", "use backward generation", !forwd);
     }
 
     show_section(out, "GENERATION METHODS");
-    show_switch(out, "-exp", "use explicit generation (forward only)");
-    show_switch(out, "-front", "use traditional iterations, with frontier");
-    show_switch(out, "-trad", "use traditional iterations, without frontier");
+    show_switch(out, "-exp", "use explicit generation (forward only)", 'x' == gen_method);
+    show_switch(out, "-front", "use traditional iterations, with frontier", 'f' == gen_method);
+    show_switch(out, "-trad", "use traditional iterations, without frontier", 't' == gen_method);
     show_switch(out, "-tradc dir", "-trad with checkpoints saved in directory dir");
-    show_switch(out, "-dfs", "use default saturation (currently, -sat1)");
-    show_switch(out, "-sat1", "Saturation v1, new implementation");
-    show_switch(out, "-sat2", "Saturation v2");
+    show_switch(out, "-dfs", "use default saturation (currently, -sat1)", 'd' == gen_method);
+    show_switch(out, "-sat1", "Saturation v1, new implementation", '1' == gen_method);
+    show_switch(out, "-sat2", "Saturation v2", '2' == gen_method);
     out << "\n";
     show_switch(out, "-eb N", "Set explicit batch size (default 1024)");
-    show_switch(out, "-vL", "Set verbosity (0..9) for traditional (default 0).");
+    show_switch(out, "-vL", "Set verbosity (0..9) for traditional (default 0)");
 
     show_section(out, "GARBAGE COLLECTION");
     show_switch(out, "-ms", "mark and sweep");
@@ -700,13 +700,8 @@ void rsgen_model::show_usage(std::ostream &out, const char* arg0)
     }
 #ifdef HAVE_LIBGMP
     show_section(out, "CARDINALITY");
-    if (approx) {
-        show_switch(out, "-approx", "approximate cardinalities (default)");
-        show_switch(out, "-exact", "exact cardinalities");
-    } else {
-        show_switch(out, "-approx", "approximate cardinalities");
-        show_switch(out, "-exact", "exact cardinalities (default)");
-    }
+    show_switch(out, "-approx", "approximate cardinalities", approx);
+    show_switch(out, "-exact", "exact cardinalities", !approx);
 #endif
     out << "\n";
 }
@@ -1047,7 +1042,7 @@ void rsgen_model::show_description(std::ostream &out, const char* sec,
 // ******************************************************************
 
 void rsgen_model::show_switch(std::ostream &out, const char* sw,
-        const char* para) const
+        const char* para, bool def) const
 {
     if (sw) {
         char swbuf[11];
@@ -1066,9 +1061,14 @@ void rsgen_model::show_switch(std::ostream &out, const char* sw,
     }
     char word[40];
     int c = 0;
+    const char* lastword = def ? "(default)" : nullptr;
     for (;;) {
-        para = copy_next_word(para, word, 40);
         if (!para) break;
+        para = copy_next_word(para, word, 40);
+        if (!para) {
+            if (!lastword) break;
+            strncpy(word, lastword, 40);
+        }
         unsigned lw = strlen(word);
         if (c + lw + 1 > 58) {
             out << "\n                 ";
@@ -1082,7 +1082,7 @@ void rsgen_model::show_switch(std::ostream &out, const char* sw,
             c += lw + 1;
         }
     }
-    out << "\n";
+    out << ".\n";
 }
 
 // ******************************************************************
