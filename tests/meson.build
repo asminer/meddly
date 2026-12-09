@@ -210,7 +210,7 @@ foreach gtype: [ '-reach', '-mtdist', '-evdist' ]
     #
     # Other algorithms, and forward or backward
     #
-    foreach alg: [ '-trad', '-sat1' ]
+    foreach alg: [ '-trad', '-sat1', '-sat2' ]
         foreach fb: [ '-fwd', '-bwd' ]
             test('kan_chkgen ' + fb + ' ' + gtype + ' ' + alg,
                 kan_chkgen, args: [fb, gtype, alg])
@@ -260,7 +260,7 @@ kan_size = executable(
     dependencies: [ gmp_dep, meddly_dep, rsgen_model_dep ]
 )
 
-foreach alg: [ '-front', '-trad', '-sat1' ]
+foreach alg: [ '-front', '-trad', '-sat1', '-sat2' ]
     test('kan_size ' + alg, kan_size, args: alg)
 endforeach
 
