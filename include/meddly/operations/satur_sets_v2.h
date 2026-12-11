@@ -86,13 +86,15 @@ namespace MEDDLY {
 
         protected:
 
-            /* For an input set (av, A) in resF,
-             * determine saturated node (cv, C) in resF,
-             * with respect to relation R.
-             * will saturate children.
+            /*
+                For an input set (av, A) in resF,
+                saturate it with respect to relation R,
+                and return the result in (cv, C).
+                If specified, we also saturate the children of A.
              */
-            void satbelow(int L, const edge_value &av, node_handle A, node_handle R,
-                    edge_value &cv, node_handle &C);
+            void saturate(int L, const edge_value &av, node_handle A,
+                    node_handle R, edge_value &cv, node_handle &C,
+                    bool sat_children);
 
             /*
              * core of saturate. will NOT saturate children.
@@ -310,7 +312,7 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>
     //
     // Saturate
     //
-    satbelow(L, acv, acp, bp, cv, cp);
+    saturate(L, acv, acp, bp, cv, cp, true);
     resF->unlinkNode(acp);
 
 #ifdef TRACE
@@ -324,14 +326,14 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>
 
 // ************************************************************************
 //
-// satbelow
+// saturate
 //
 // ************************************************************************
 
 template <class EOP, class ATYPE>
-void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::satbelow(int L,
+void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::saturate(int L,
         const edge_value &av, node_handle A, node_handle R,
-        edge_value &cv, node_handle &C)
+        edge_value &cv, node_handle &C, bool sat_children)
 {
     // **************************************************************
     //
@@ -447,8 +449,13 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::satbelow(int L,
         edge_value cdv;
         const unsigned i = Au->index(z);
         explorers[L].confirm(i);
-        satbelow(L-1, edgeval(Au, z), Au->down(z),
-                explorers[L].getDiagonal(i), cdv, cdp);
+        if (sat_children) {
+            saturate(L-1, edgeval(Au, z), Au->down(z),
+                explorers[L].getDiagonal(i), cdv, cdp, true);
+        } else {
+            cdv = edgeval(Au, z);
+            cdp = resF->linkNode(Au->down(z));
+        }
 
         if (!ATYPE::isUnreachable(cdv, cdp)) {
             Cu->setFull(i, cdv, cdp);
@@ -919,6 +926,7 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
     out << "\n";
 #endif
 
+#ifdef CLASSIC_SATUR
     if (!Cempty && R) {
 
 #ifdef TRACE_RECFIRE
@@ -930,6 +938,7 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
         //
         saturate(Cu, R);
     }
+#endif // CLASSIC_SATUR
 
     //
     // Reduce
@@ -948,6 +957,18 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
     //
     arg2F->doneRelNode(Brn);
     unpacked_node::Recycle(Au);
+
+#ifndef CLASSIC_SATUR
+    //
+    // Saturate new node
+    //
+    edge_value ncv;
+    node_handle nC;
+    saturate(L, cv, C, R, ncv, nC, false);
+    cv = ncv;
+    resF->unlinkNode(C);
+    C = nC;
+#endif // !CLASSIC_SATUR
 
     //
     // Save result in CT

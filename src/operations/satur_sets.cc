@@ -31,14 +31,14 @@
 #include "meddly/operations/prepost_common.h"
 #include "meddly/operators.h"
 
-// #define RECFIRE_THEN_SAT
-
 // #define TRACE
 // #define DEBUG_SPLIT
 // #define DEBUG_SPLIT_FULL
 // #define TRACE_RECFIRE
 
 #define COUNT_CALLS
+
+#define CLASSIC_SATUR   // Don't reduce before saturating
 
 #include "meddly/operations/satur_sets_v1.h"
 #include "meddly/operations/satur_sets_v2.h"
