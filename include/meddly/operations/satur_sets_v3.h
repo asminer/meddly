@@ -319,7 +319,7 @@ void MEDDLY::saturation3_set_mtrel<EOP, ATYPE>::saturate(int L,
     // Check terminal cases
     //
     // **************************************************************
-    if ( (0==R) || ATYPE::isUnreachable(cv, C) ) {
+    if ( (0==R) || ATYPE::isUnreachable(av, A) ) {
         cv = av;
         C = resF->linkNode(A);
         return;

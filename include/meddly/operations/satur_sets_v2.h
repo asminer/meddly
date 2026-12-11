@@ -349,10 +349,6 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::satbelow(int L,
         return;
     }
 
-#ifdef COUNT_CALLS
-    ++sat_calls;
-#endif
-
 #ifdef TRACE
     out << ATYPE::name(FORWD) << " saturate_2(" << L << ", ";
     resF->showEdge(out, av, A);
@@ -406,6 +402,9 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::satbelow(int L,
     // Compute table 'miss'; do computation
     //
     // **************************************************************
+#ifdef COUNT_CALLS
+    ++sat_calls;
+#endif
 
     //
     // We'll need this eventually anyway, so let's use it
@@ -562,6 +561,9 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::
         edge_value  rfv;
         explorers[L].confirm(j);
         recFire(L-1, edgeval(Cu, i), Cu->down(i), d, explorers[L].getDiagonal(j), rfv, rfp);
+#ifdef COUNT_CALLS
+        ++recfire_calls;
+#endif
         if (addToCi(L-1, Cu, j, rfv, rfp)) {
 #ifdef TRACE
             out << "element " << j << " was updated\n";
@@ -620,10 +622,6 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
         ATYPE::apply(resF, av, A, arg2F, B, resF, cv, C);
         return;
     }
-
-#ifdef COUNT_CALLS
-    ++recfire_calls;
-#endif
 
 #ifdef TRACE
     out << ATYPE::name(FORWD) << " recFire(" << L << ", ";

@@ -33,7 +33,7 @@
 
 // #define RECFIRE_THEN_SAT
 
-#define TRACE
+// #define TRACE
 // #define DEBUG_SPLIT
 // #define DEBUG_SPLIT_FULL
 // #define TRACE_RECFIRE
