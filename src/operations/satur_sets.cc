@@ -38,7 +38,7 @@
 
 #define COUNT_CALLS
 
-#define CLASSIC_SATUR   // Don't reduce before saturating
+// #define CLASSIC_SATUR   // Don't reduce before saturating
 
 #include "meddly/operations/satur_sets_v1.h"
 #include "meddly/operations/satur_sets_v2.h"
