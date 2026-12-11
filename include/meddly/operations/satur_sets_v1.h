@@ -315,7 +315,7 @@ void MEDDLY::saturation1_set_mtrel<EOP, ATYPE>
     ++top_count;
     out << opName() << " #" << top_count << " begin\n";
     dd_edge a(arg1F);
-    a.set(av, ap);
+    a.set(av, arg1F->linkNode(ap));
     out << "Initial states: " << a << "\n";
     a.showGraph(out);
 #endif

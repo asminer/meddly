@@ -523,6 +523,7 @@ class rsgen_model {
             // 'd': default saturation
             // '1': saturation v1
             // '2': saturation v2
+            // '3': saturation v3
 
         // relation type
         char reltype;

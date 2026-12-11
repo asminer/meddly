@@ -119,9 +119,6 @@ namespace MEDDLY {
             }
 
         private:
-            void initSplit();
-            void fillSplit(int L, node_handle top);
-
             inline const edge_value &edgeval(unpacked_node *U, unsigned i) const
             {
                 if (EOP::hasEdgeValues()) {
@@ -170,8 +167,6 @@ namespace MEDDLY {
             ct_entry_type* sat_ct;
             unary_operation*  copyOp;
             binary_operation* accumulateOp;
-            binary_operation* mxdIntersection;
-            binary_operation* mxdDifference;
             const bool FORWD;
 #ifdef TRACE
             ostream_output out;
@@ -225,13 +220,6 @@ MEDDLY::saturation2_set_mtrel<EOP, ATYPE>
 
     accumulateOp = ATYPE::accumulateOp(res);
     MEDDLY_DCASSERT(accumulateOp);
-
-    mxdIntersection = build(INTERSECTION, arg2F, arg2F, arg2F);
-    MEDDLY_DCASSERT(mxdIntersection);
-
-    mxdDifference = build(DIFFERENCE, arg2F, arg2F, arg2F);
-    MEDDLY_DCASSERT(mxdDifference);
-
 
     //
     // Build keys and results for the compute tables.
@@ -304,7 +292,7 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>
 
     out << "Relation:\n";
     dd_edge B(arg2F);
-    B.set(bv, bp);
+    B.set(bv, arg2F->linkNode(bp));
     B.showGraph(out);
 #endif
 #ifdef COUNT_CALLS

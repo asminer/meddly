@@ -618,6 +618,11 @@ bool rsgen_model::process_arg(unsigned &i, const char** argv)
         i++;
         return true;
     }
+    if (0==strcmp(argv[i], "-sat3")) {
+        set_gen_method('3');
+        i++;
+        return true;
+    }
 
     //
     // Garbage collection
@@ -683,6 +688,7 @@ void rsgen_model::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "-dfs", "use default saturation (currently, -sat1)", 'd' == gen_method);
     show_switch(out, "-sat1", "Saturation v1, new implementation", '1' == gen_method);
     show_switch(out, "-sat2", "Saturation v2", '2' == gen_method);
+    show_switch(out, "-sat3", "Saturation v3", '3' == gen_method);
     out << "\n";
     show_switch(out, "-eb N", "Set explicit batch size (default 1024)");
     show_switch(out, "-vL", "Set verbosity (0..9) for traditional (default 0)");
@@ -884,14 +890,13 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
             break;
 
         case '1':
-            out << " using saturation v1\n";
-            apply(REACHABLE_SATUR(forwd, 1), init_state, nsf, reachable);
+        case '2':
+        case '3':
+            out << " using saturation v" << gen_method << "\n";
+            apply(REACHABLE_SATUR(forwd, gen_method - '0'),
+                    init_state, nsf, reachable);
             break;
 
-        case '2':
-            out << " using saturation v2\n";
-            apply(REACHABLE_SATUR(forwd, 2), init_state, nsf, reachable);
-            break;
 
         case 'x':
             out << " using explicit generation\n";

@@ -1873,7 +1873,7 @@ void MEDDLY::forest::validateIncounts(bool exact, const char* FN, unsigned LN,
             fout << "\tnode " << i << "\n";
             fout << "\tnode's count " << getNodeInCount(i) << "\n";
             fout << "\tactual count " << in_validate[i] << "\n";
-            dump(fout, SHOW_DETAILS);
+            dump(fout, SHOW_DETAILS | SHOW_HEADER | SHOW_UNREACHABLE);
             fout << "Requested from " << FN << " line " << LN;
             if (opname) fout << " operation " << opname;
             if (notes)  fout << " " << notes;

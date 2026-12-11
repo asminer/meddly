@@ -42,6 +42,7 @@
 
 #include "meddly/operations/satur_sets_v1.h"
 #include "meddly/operations/satur_sets_v2.h"
+#include "meddly/operations/satur_sets_v3.h"
 
 // ******************************************************************
 // *                                                                *
@@ -71,6 +72,10 @@ namespace MEDDLY {
                         return new saturation2_set_mtrel<EOP, ATYPE>
                             (fwd, a, b, c);
 
+                    case 3:
+                        return new saturation3_set_mtrel<EOP, ATYPE>
+                            (fwd, a, b, c);
+
                     default:
                         MEDDLY_DCASSERT(false);
                         return nullptr;
@@ -98,6 +103,14 @@ void MEDDLY::reachset_satur_factory <FWD, VER>::setup()
                 _setup(__FILE__, "REACHABLE_SATUR(true, 2)", "Build forward reachability set using saturation version 2 (the algorithm of Molnár and Majzik, 2019). The first argument is the set of initial states, and the second argument is the transition relation.");
             } else {
                 _setup(__FILE__, "REACHABLE_SATUR(false, 2)", "Build backward reachability set using saturation version 2 (the algorithm of Molnár and Majzik, 2019). The first argument is the set of initial states, and the second argument is the transition relation.");
+            }
+            return;
+
+        case 3:
+            if (FWD) {
+                _setup(__FILE__, "REACHABLE_SATUR(true, 3)", "Build forward reachability set using saturation version 3 (experimental algorithm). The first argument is the set of initial states, and the second argument is the transition relation.");
+            } else {
+                _setup(__FILE__, "REACHABLE_SATUR(false, 3)", "Build backward reachability set using saturation version 3 (experimental algorithm). The first argument is the set of initial states, and the second argument is the transition relation.");
             }
             return;
 
@@ -176,6 +189,13 @@ MEDDLY::binary_factory& MEDDLY::REACHABLE_SATUR(bool fwd, int version)
     static reachset_satur_factory<true, 2>  forwd2;
     static reachset_satur_factory<false, 2> bckwd2;
 
+    //
+    // Version 3
+    //
+
+    static reachset_satur_factory<true, 3>  forwd3;
+    static reachset_satur_factory<false, 3> bckwd3;
+
     switch (version) {
         case 1:
             if (fwd) return forwd1;
@@ -184,6 +204,10 @@ MEDDLY::binary_factory& MEDDLY::REACHABLE_SATUR(bool fwd, int version)
         case 2:
             if (fwd) return forwd2;
             else     return bckwd2;
+
+        case 3:
+            if (fwd) return forwd3;
+            else     return bckwd3;
 
         default:
             return BOGUS_BINARY();
