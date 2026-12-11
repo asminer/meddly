@@ -33,12 +33,12 @@
 
 // #define RECFIRE_THEN_SAT
 
-// #define TRACE
+#define TRACE
 // #define DEBUG_SPLIT
 // #define DEBUG_SPLIT_FULL
 // #define TRACE_RECFIRE
 
-// #define COUNT_CALLS
+#define COUNT_CALLS
 
 #include "meddly/operations/satur_sets_v1.h"
 #include "meddly/operations/satur_sets_v2.h"
