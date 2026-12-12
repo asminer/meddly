@@ -312,18 +312,17 @@ void MEDDLY::saturation3_set_mtrel<EOP, ATYPE>::saturate(int L,
         const edge_value &av, node_handle A, node_handle R,
         edge_value &cv, node_handle &C)
 {
-    MEDDLY_DCASSERT(L>0);
-
     // **************************************************************
     //
     // Check terminal cases
     //
     // **************************************************************
-    if ( (0==R) || ATYPE::isUnreachable(av, A) ) {
+    if ( (0==R) || ATYPE::isUnreachable(av, A) || ATYPE::areAllReachable(av, A) ) {
         cv = av;
         C = resF->linkNode(A);
         return;
     }
+    MEDDLY_DCASSERT(L>0);
 
 #ifdef TRACE
     out << ATYPE::name(FORWD) << " saturate_3(" << L << ", ";
@@ -417,8 +416,16 @@ void MEDDLY::saturation3_set_mtrel<EOP, ATYPE>::saturate(int L,
     ATYPE::setAllUnreachable(Cu);
     for (unsigned z=0; z<Au->getSize(); z++) {
         const unsigned i = Au->index(z);
-        edge_value cdv = edgeval(Au, z);
-        node_handle cdp = Au->down(z);
+        explorers[L].confirm(i);
+        edge_value cdv;
+        node_handle cdp;
+#ifdef SAT3_EAGER
+        saturate(L-1, edgeval(Au, z), Au->down(z),
+            explorers[L].getDiagonal(i), cdv, cdp);
+#else
+        cdv = edgeval(Au, z);
+        cdp = Au->down(z);
+#endif
         if (!ATYPE::isUnreachable(cdv, cdp)) {
             explorers[L].wasUpdated(i);
             Cu->setFull(i, cdv, resF->linkNode(cdp));
@@ -446,12 +453,6 @@ void MEDDLY::saturation3_set_mtrel<EOP, ATYPE>::saturate(int L,
 #ifdef TRACE
         out << "exploring " << i << "->" << j << " down " << d << "\n";
 #endif
-        if (i == j) {
-            saturate(L-1, edgeval(Cu, i), Cu->down(i), d, nev, ndp);
-            resF->unlinkNode(Cu->down(i));
-            Cu->setFull(i, nev, ndp);
-            continue;
-        }
 
         if (ATYPE::areAllReachable(edgeval(Cu, j), Cu->down(j))) {
 #ifdef TRACE
@@ -460,6 +461,15 @@ void MEDDLY::saturation3_set_mtrel<EOP, ATYPE>::saturate(int L,
             continue;
         }
         explorers[L].confirm(j);
+
+        if (i == j) {
+#ifndef SAT3_EAGER
+            saturate(L-1, edgeval(Cu, i), Cu->down(i), d, nev, ndp);
+            resF->unlinkNode(Cu->down(i));
+            Cu->setFull(i, nev, ndp);
+#endif
+            continue;
+        }
 
 #ifdef COUNT_CALLS
         ++recfire_calls;
@@ -472,6 +482,12 @@ void MEDDLY::saturation3_set_mtrel<EOP, ATYPE>::saturate(int L,
             out << "element " << j << " was updated\n";
 #endif
             explorers[L].wasUpdated(j);
+#ifdef SAT3_EAGER
+            saturate(L-1, edgeval(Cu, j), Cu->down(j),
+                    explorers[L].getDiagonal(j), nev, ndp);
+            resF->unlinkNode(Cu->down(j));
+            Cu->setFull(j, nev, ndp);
+#endif
         }
 #ifdef TRACE
         out << "after firing " << i << "->" << j << " down " << d

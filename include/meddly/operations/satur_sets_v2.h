@@ -350,6 +350,11 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::saturate(int L,
         C = resF->linkNode(A);
         return;
     }
+    if (ATYPE::areAllReachable(av, A)) {
+        cv = av;
+        C = resF->linkNode(A);
+        return;
+    }
 
 #ifdef TRACE
     out << ATYPE::name(FORWD) << " saturate_2(" << L << ", ";
@@ -748,7 +753,9 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
     //
     unpacked_node* Cu = unpacked_node::newWritable(resF, Clevel, FULL_ONLY);
     ATYPE::setAllUnreachable(Cu);
+#ifdef CLASSIC_SATUR
     bool Cempty = true;
+#endif
 
     //
     // Recurse
@@ -785,7 +792,9 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
                         continue;
                     }
                     addToCi(nextL, Cu, j, ab_v, resF->linkNode(ab_p));
+#ifdef CLASSIC_SATUR
                     Cempty = false;
+#endif
                 }
                 resF->unlinkNode(ab_p);
             } // for zi
@@ -810,7 +819,9 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
 
                 if (!ATYPE::isUnreachable(ab_v, ab_p)) {
                     Cu->setFull(i, ab_v, ab_p);
+#ifdef CLASSIC_SATUR
                     Cempty = false;
+#endif
                 }
             }
         }
@@ -847,7 +858,9 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
                                     explorers[L].getDiagonal(j), cdv, cdp);
                         if (!ATYPE::isUnreachable(cdv, cdp)) {
                             addToCi(nextL, Cu, j, cdv, cdp);
+#ifdef CLASSIC_SATUR
                             Cempty = false;
+#endif
                         }
 #ifdef TRACE
                         out << A << "x" << B << " completed "
@@ -890,7 +903,9 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
                                     cdv, cdp);
                             if (!ATYPE::isUnreachable(cdv, cdp)) {
                                 addToCi(nextL, Cu, i, cdv, cdp);
+#ifdef CLASSIC_SATUR
                                 Cempty = false;
+#endif
                             }
                         } // if bu[j]
 #ifdef TRACE
