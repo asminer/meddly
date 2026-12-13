@@ -38,7 +38,6 @@
 
 #define COUNT_CALLS
 
-// #define CLASSIC_SATUR    // Don't reduce before saturating
 // #define SAT3_EAGER       // Less lazy version of Saturation 3
 
 #include "meddly/operations/satur_sets_v1.h"

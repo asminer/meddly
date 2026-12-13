@@ -96,21 +96,6 @@ namespace MEDDLY {
                     node_handle R, edge_value &cv, node_handle &C,
                     bool sat_children);
 
-#ifdef CLASSIC_SATUR
-            /*
-             * core of saturate. will NOT saturate children.
-             */
-            inline void saturate(unpacked_node *C, node_handle R)
-            {
-                MEDDLY_DCASSERT(C);
-                if (R) {
-                    _saturate(C, R);
-                }
-            }
-
-            void _saturate(unpacked_node *C, node_handle R);
-#endif
-
             /* For an input set (av, A) in resF,
              * fire relation B, saturate the result using relation R,
              * and store the result in (cv, C) in resF.
@@ -443,9 +428,6 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::saturate(int L,
 
     unpacked_node* Cu = unpacked_node::newWritable(resF, L, FULL_ONLY);
     ATYPE::setAllUnreachable(Cu);
-#ifdef CLASSIC_SATUR
-    bool Cempty = true;
-#endif
 
 #ifdef TRACE
     out << "saturating children, node A: ";
@@ -468,11 +450,7 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::saturate(int L,
 
         if (!ATYPE::isUnreachable(cdv, cdp)) {
             Cu->setFull(i, cdv, cdp);
-#ifdef CLASSIC_SATUR
-            Cempty = false;
-#else
             explorers[L].wasUpdated(i);
-#endif
         }
     }
 
@@ -486,28 +464,6 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::saturate(int L,
     Cu->show(out, true);
     out.put('\n');
 #endif
-
-#ifdef CLASSIC_SATUR
-    MEDDLY_DCASSERT(R);
-    if (!Cempty) {
-
-#ifdef TRACE
-        out << "saturating this node";
-        out.indent_more();
-        out.put('\n');
-#endif
-
-        saturate(Cu, R);
-
-#ifdef TRACE
-        out.indent_less();
-        out.put('\n');
-        out << "done saturating node C: ";
-        Cu->show(out, true);
-        out << "\n";
-#endif
-    }
-#else  // not CLASSIC
 
     MEDDLY_DCASSERT(!explorers[L].emptyRelation());
 
@@ -562,8 +518,6 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::saturate(int L,
     out << "\n";
 #endif
 
-#endif // CLASSIC/not CLASSIC
-
     //
     // Reduce
     //
@@ -593,73 +547,6 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::saturate(int L,
     EOP::accumulateOp(cv, av);
     EOP::normalize(cv, C);
 }
-
-// ************************************************************************
-//
-// _saturate()
-//
-// ************************************************************************
-
-#ifdef CLASSIC_SATUR
-
-template <class EOP, class ATYPE>
-void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::
-    _saturate(unpacked_node *Cu, node_handle R)
-{
-    MEDDLY_DCASSERT(R);
-
-    //
-    // Initialize explorer
-    //
-    const int L = Cu->getLevel();
-    unsigned i, j;
-    node_handle d;
-    explorers[L].restart(R);
-    for (i=0; i<Cu->getSize(); i++) {
-        if (Cu->down(i)) {
-            explorers[L].wasUpdated(i);
-        }
-    }
-#ifdef TRACE
-    explorers[L].show(out);
-#endif
-    //
-    // Saturation loop :)
-    //
-    while (explorers[L].nextEdge(i, j, d)) {
-        if (i == j) continue;
-
-#ifdef TRACE
-        out << "firing " << i << "->" << j << " down " << d << "\n";
-#endif
-        if (ATYPE::areAllReachable(edgeval(Cu, j), Cu->down(j))) {
-#ifdef TRACE
-            out << "    target index all reachable; skipping\n";
-#endif
-            continue;
-        }
-        node_handle rfp;
-        edge_value  rfv;
-        explorers[L].confirm(j);
-        recFire(L-1, edgeval(Cu, i), Cu->down(i), d,
-                explorers[L].getDiagonal(j), rfv, rfp);
-        if (addToCi(L-1, Cu, j, rfv, rfp)) {
-#ifdef TRACE
-            out << "element " << j << " was updated\n";
-#endif
-            explorers[L].wasUpdated(j);
-        }
-#ifdef TRACE
-        out << "after firing " << i << "->" << j << " down " << d
-            << " node C is ";
-        Cu->show(out, false);
-        out.put('\n');
-#endif
-    }
-
-}
-
-#endif // CLASSIC
 
 // ************************************************************************
 //
@@ -825,9 +712,6 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
     //
     unpacked_node* Cu = unpacked_node::newWritable(resF, Clevel, FULL_ONLY);
     ATYPE::setAllUnreachable(Cu);
-#ifdef CLASSIC_SATUR
-    bool Cempty = true;
-#endif
 
     //
     // Recurse
@@ -864,9 +748,6 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
                         continue;
                     }
                     addToCi(nextL, Cu, j, ab_v, resF->linkNode(ab_p));
-#ifdef CLASSIC_SATUR
-                    Cempty = false;
-#endif
                 }
                 resF->unlinkNode(ab_p);
             } // for zi
@@ -891,9 +772,6 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
 
                 if (!ATYPE::isUnreachable(ab_v, ab_p)) {
                     Cu->setFull(i, ab_v, ab_p);
-#ifdef CLASSIC_SATUR
-                    Cempty = false;
-#endif
                 }
             }
         }
@@ -930,9 +808,6 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
                                     explorers[L].getDiagonal(j), cdv, cdp);
                         if (!ATYPE::isUnreachable(cdv, cdp)) {
                             addToCi(nextL, Cu, j, cdv, cdp);
-#ifdef CLASSIC_SATUR
-                            Cempty = false;
-#endif
                         }
 #ifdef TRACE
                         out << A << "x" << B << " completed "
@@ -975,9 +850,6 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
                                     cdv, cdp);
                             if (!ATYPE::isUnreachable(cdv, cdp)) {
                                 addToCi(nextL, Cu, i, cdv, cdp);
-#ifdef CLASSIC_SATUR
-                                Cempty = false;
-#endif
                             }
                         } // if bu[j]
 #ifdef TRACE
@@ -1013,20 +885,6 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
     out << "\n";
 #endif
 
-#ifdef CLASSIC_SATUR
-    if (!Cempty && R) {
-
-#ifdef TRACE_RECFIRE
-        std::cout << "saturate2 recfire(" << A << ", " << B << ", " << R << ")\n";
-#endif
-
-        //
-        // Saturate the unpacked node
-        //
-        saturate(Cu, R);
-    }
-#endif // CLASSIC_SATUR
-
     //
     // Reduce
     //
@@ -1045,7 +903,6 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
     arg2F->doneRelNode(Brn);
     unpacked_node::Recycle(Au);
 
-#ifndef CLASSIC_SATUR
     //
     // Saturate new node
     //
@@ -1055,7 +912,6 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
     cv = ncv;
     resF->unlinkNode(C);
     C = nC;
-#endif // !CLASSIC_SATUR
 
     //
     // Save result in CT
