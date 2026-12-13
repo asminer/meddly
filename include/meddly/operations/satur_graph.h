@@ -59,6 +59,9 @@ namespace MEDDLY {
             inline unsigned numRows() const {
                 return rowptr.size();
             }
+            inline node_handle getNode() const {
+                return node;
+            }
 
             inline bool isRowUnexplored(unsigned i) const {
 #ifdef DEVELOPMENT_CODE
