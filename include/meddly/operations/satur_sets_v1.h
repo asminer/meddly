@@ -556,66 +556,6 @@ void MEDDLY::saturation1_set_mtrel<EOP, ATYPE>::saturate(int L,
 
 // ************************************************************************
 //
-// _saturate()
-//
-// ************************************************************************
-
-#ifdef CLASSIC_SATUR
-
-template <class EOP, class ATYPE>
-void MEDDLY::saturation1_set_mtrel<EOP, ATYPE>::
-    _saturate(unpacked_node *Cu)
-{
-    //
-    // Initialize explorer
-    //
-    const int L = Cu->getLevel();
-    unsigned i, j;
-    node_handle d;
-    for (i=0; i<Cu->getSize(); i++) {
-        if (Cu->down(i)) {
-            explorers[L].wasUpdated(i);
-        }
-    }
-#ifdef TRACE
-    explorers[L].show(out);
-#endif
-    //
-    // Saturation loop :)
-    //
-    while (explorers[L].nextEdge(i, j, d)) {
-#ifdef TRACE
-        out << "firing " << i << "->" << j << " down " << d << "\n";
-#endif
-        if (ATYPE::areAllReachable(edgeval(Cu, j), Cu->down(j))) {
-#ifdef TRACE
-            out << "    target index all reachable; skipping\n";
-#endif
-            continue;
-        }
-        node_handle rfp;
-        edge_value  rfv;
-        recFire(L-1, edgeval(Cu, i), Cu->down(i), d, rfv, rfp);
-        if (addToCi(L-1, Cu, j, rfv, rfp)) {
-#ifdef TRACE
-            out << "element " << j << " was updated\n";
-#endif
-            explorers[L].wasUpdated(j);
-        }
-#ifdef TRACE
-        out << "after firing " << i << "->" << j << " down " << d
-            << " node C is ";
-        Cu->show(out, false);
-        out.put('\n');
-#endif
-    }
-
-}
-
-#endif // CLASSIC_SATUR
-
-// ************************************************************************
-//
 // recFire()
 //
 // ************************************************************************

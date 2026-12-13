@@ -488,7 +488,8 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::saturate(int L,
 #endif
 
 #ifdef CLASSIC_SATUR
-    if (!Cempty && R) {
+    MEDDLY_DCASSERT(R);
+    if (!Cempty) {
 
 #ifdef TRACE
         out << "saturating this node";
@@ -508,56 +509,58 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::saturate(int L,
     }
 #else  // not CLASSIC
 
-    if (!explorers[L].emptyRelation()) {
+    MEDDLY_DCASSERT(!explorers[L].emptyRelation());
+
 #ifdef TRACE
-        explorers[L].show(out);
-        out << "saturating this node";
-        out.indent_more();
-        out.put('\n');
+    explorers[L].show(out);
+    out << "saturating this node";
+    out.indent_more();
+    out.put('\n');
 #endif
 
-        //
-        // Saturation loop :)
-        //
-        unsigned i, j;
-        node_handle d;
-        while (explorers[L].nextEdge(i, j, d)) {
+    //
+    // Saturation loop :)
+    //
+    unsigned i, j;
+    node_handle d;
+    while (explorers[L].nextEdge(i, j, d)) {
+        if (i==j) continue;
+
 #ifdef TRACE
-            out << "firing " << i << "->" << j << " down " << d << "\n";
+        out << "firing " << i << "->" << j << " down " << d << "\n";
 #endif
-            if (ATYPE::areAllReachable(edgeval(Cu, j), Cu->down(j))) {
+        if (ATYPE::areAllReachable(edgeval(Cu, j), Cu->down(j))) {
 #ifdef TRACE
-                out << "    target index all reachable; skipping\n";
+            out << "    target index all reachable; skipping\n";
 #endif
-                continue;
-            }
-            node_handle rfp;
-            edge_value  rfv;
-            recFire(L-1, edgeval(Cu, i), Cu->down(i), d,
-                    explorers[L].getDiagonal(j), rfv, rfp);
-            if (addToCi(L-1, Cu, j, rfv, rfp)) {
-#ifdef TRACE
-                out << "element " << j << " was updated\n";
-#endif
-                explorers[L].wasUpdated(j);
-            }
-#ifdef TRACE
-            out << "after firing " << i << "->" << j << " down " << d
-                << " node C is ";
-            Cu->show(out, false);
-            out.put('\n');
-#endif
+            continue;
         }
+        node_handle rfp;
+        edge_value  rfv;
+        explorers[L].confirm(j);
+        recFire(L-1, edgeval(Cu, i), Cu->down(i), d,
+                    explorers[L].getDiagonal(j), rfv, rfp);
+        if (addToCi(L-1, Cu, j, rfv, rfp)) {
+#ifdef TRACE
+            out << "element " << j << " was updated\n";
+#endif
+            explorers[L].wasUpdated(j);
+        }
+#ifdef TRACE
+        out << "after firing " << i << "->" << j << " down " << d
+            << " node C is ";
+        Cu->show(out, false);
+        out.put('\n');
+#endif
+    } // while
 
 #ifdef TRACE
-        out.indent_less();
-        out.put('\n');
-        out << "done saturating node C: ";
-        Cu->show(out, true);
-        out << "\n";
+    out.indent_less();
+    out.put('\n');
+    out << "done saturating node C: ";
+    Cu->show(out, true);
+    out << "\n";
 #endif
-    } // not empty relation
-
 
 #endif // CLASSIC/not CLASSIC
 
@@ -638,10 +641,8 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::
         node_handle rfp;
         edge_value  rfv;
         explorers[L].confirm(j);
-        recFire(L-1, edgeval(Cu, i), Cu->down(i), d, explorers[L].getDiagonal(j), rfv, rfp);
-#ifdef COUNT_CALLS
-        ++recfire_calls;
-#endif
+        recFire(L-1, edgeval(Cu, i), Cu->down(i), d,
+                explorers[L].getDiagonal(j), rfv, rfp);
         if (addToCi(L-1, Cu, j, rfv, rfp)) {
 #ifdef TRACE
             out << "element " << j << " was updated\n";
@@ -773,6 +774,9 @@ void MEDDLY::saturation2_set_mtrel<EOP, ATYPE>::recFire(int L,
     //
     // **************************************************************
 
+#ifdef COUNT_CALLS
+    ++recfire_calls;
+#endif
 #ifdef TRACE_RECFIRE
     std::cout << "starting recfire(" << A << ", " << B << ", " << R << ")\n";
 #endif
