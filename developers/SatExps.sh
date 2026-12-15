@@ -1,6 +1,6 @@
 #!/bin/bash
 
-declare -r TIMEOUT=1000
+declare -r TIMEOUT=3600
 declare -r TIMECHK=1
 
 models=(
@@ -24,8 +24,8 @@ models=(
     'tiles -reach -pos 4x4'
     'tiles -reach -tile 3x4'
     'tiles -reach -tile 4x4'
-    'rubik -piece -2'
-    'rubik -piece -3'
+    'rubik -reach -piece -2'
+    'rubik -reach -piece -3'
     ''
     'hanoi -evdist 22'
     'kanban -evdist 500'
