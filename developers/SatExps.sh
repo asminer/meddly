@@ -149,7 +149,7 @@ do
 
     outname="$method/$(outfilename ${models[$i]})"
 
-    runWithTimeout $outname ${models[$i]}
+    runWithTimeout $outname ${models[$i]} -$method
 
 done
 
