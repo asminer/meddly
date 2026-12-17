@@ -248,8 +248,7 @@ runWithTimeout()
                 echo
                 echo "  Timeout exceeded ($TIMEOUT seconds), terminating"
                 echo
-                local kidpid=`ps | grep "$barecmd" | awk '{print $1}'`
-                kill -9 $kidpid
+                kill -9 $PID
 
                 return 1
             fi

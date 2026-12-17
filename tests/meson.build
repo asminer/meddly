@@ -1,4 +1,12 @@
 
+add_test_setup(
+    'default',
+    is_default: true,
+    timeout_multiplier: 3
+)
+
+######################################################################
+
 bug_00 = executable(
     'bug_00',
     'bug_00.cc',
@@ -202,7 +210,7 @@ foreach gtype: [ '-reach', '-mtdist', '-evdist' ]
     #
     # Other algorithms, and forward or backward
     #
-    foreach alg: [ '-trad', '-sat1' ]
+    foreach alg: [ '-trad', '-sat1', '-sat2', '-sat3' ]
         foreach fb: [ '-fwd', '-bwd' ]
             test('kan_chkgen ' + fb + ' ' + gtype + ' ' + alg,
                 kan_chkgen, args: [fb, gtype, alg])
@@ -228,8 +236,8 @@ test('kan_index', kan_index)
 
 kan_io = executable(
     'kan_io',
-    'kan_io.cc',
-    dependencies: [ gmp_dep, meddly_dep, simple_model_dep ]
+    [ 'kan_base.cc', 'kan_io.cc' ],
+    dependencies: [ gmp_dep, meddly_dep, rsgen_model_dep ]
 )
 
 test('kan_io', kan_io)
@@ -238,8 +246,8 @@ test('kan_io', kan_io)
 
 kan_relprod = executable(
     'kan_relprod',
-    'kan_relprod.cc',
-    dependencies: [ gmp_dep, meddly_dep, simple_model_dep ]
+    [ 'kan_base.cc', 'kan_relprod.cc' ],
+    dependencies: [ gmp_dep, meddly_dep, rsgen_model_dep ]
 )
 
 test('kan_relprod', kan_relprod)
@@ -252,7 +260,7 @@ kan_size = executable(
     dependencies: [ gmp_dep, meddly_dep, rsgen_model_dep ]
 )
 
-foreach alg: [ '-front', '-trad', '-sat1' ]
+foreach alg: [ '-front', '-trad', '-sat1', '-sat2', '-sat3' ]
     test('kan_size ' + alg, kan_size, args: alg)
 endforeach
 
@@ -292,13 +300,13 @@ test('ops_comp --set --EVp --long', ops_comp,
     args: ['--set', '--EVp', '--long'])
 
 test('ops_comp --rel --MT --int', ops_comp,
-    args: ['--rel', '--MT', '--int'], timeout: 60)
+    args: ['--rel', '--MT', '--int'])
 test('ops_comp --rel --MT --float', ops_comp,
-    args: ['--rel', '--MT', '--float'], timeout: 60)
+    args: ['--rel', '--MT', '--float'])
 test('ops_comp --rel --EVp --long', ops_comp,
-    args: ['--rel', '--EVp', '--long'], timeout: 60)
+    args: ['--rel', '--EVp', '--long'])
 test('ops_comp --rel --EVs --float', ops_comp,
-    args: ['--rel', '--EVs', '--float'], timeout: 60)
+    args: ['--rel', '--EVs', '--float'])
 
 ######################################################################
 
@@ -460,6 +468,16 @@ ops_set = executable(
 
 test('ops_set --set', ops_set, args: ['--set'])
 test('ops_rel --rel', ops_set, args: ['--rel'])
+
+######################################################################
+
+ops_tc = executable(
+    'ops_tc',
+    'ops_tc.cc',
+    dependencies: [ gmp_dep, meddly_dep, rsgen_model_dep ]
+)
+
+# test('ops_tc', ops_tc)
 
 ######################################################################
 

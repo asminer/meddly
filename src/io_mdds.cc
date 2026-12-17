@@ -31,6 +31,8 @@
 #define DEBUG_WRITE_DD
 #define DEBUG_VERIFY_DD
 
+#define DEBUG_THE_BUG
+
 // ******************************************************************
 // *                                                                *
 // *                         helper methods                         *
@@ -660,6 +662,13 @@ void MEDDLY::mdd_reader::readAfterForest(input &s, output* prog)
             MEDDLY_DCASSERT( !ev.isLong()   || (0==long(ev)) );
             MEDDLY_DCASSERT( !ev.isFloat()  || (0==float(ev)) );
             MEDDLY_DCASSERT( !ev.isDouble() || (0==double(ev)) );
+
+#ifdef DEBUG_THE_BUG
+            if (node_index != map[node_index]) {
+                std::cerr   << "File node " << node_index
+                            << " reduced to " << map[node_index] << "\n";
+            }
+#endif
 
 #ifdef DEBUG_READ
             std::cerr << "File node " << node_index << " reduced to ";

@@ -618,6 +618,11 @@ bool rsgen_model::process_arg(unsigned &i, const char** argv)
         i++;
         return true;
     }
+    if (0==strcmp(argv[i], "-sat3")) {
+        set_gen_method('3');
+        i++;
+        return true;
+    }
 
     //
     // Garbage collection
@@ -667,25 +672,26 @@ void rsgen_model::show_usage(std::ostream &out, const char* arg0)
 
     if (allow_generation_types) {
         show_section(out, "GENERATION TYPES");
-        show_switch(out, "-evdist", "build the distance function using EV+MDDs.");
-        show_switch(out, "-mtdist", "build the distance function using MTMDDs.");
-        show_switch(out, "-reach", "build the reachability set (default).");
+        show_switch(out, "-evdist", "build the distance function using EV+MDDs", '+' == set_type);
+        show_switch(out, "-mtdist", "build the distance function using MTMDDs", 'i' == set_type);
+        show_switch(out, "-reach", "build the reachability set", 'b' == set_type);
         out << "\n";
-        show_switch(out, "-fwd", "use forward generation (default).");
-        show_switch(out, "-bwd", "use backward generation.");
+        show_switch(out, "-fwd", "use forward generation", forwd);
+        show_switch(out, "-bwd", "use backward generation", !forwd);
     }
 
     show_section(out, "GENERATION METHODS");
-    show_switch(out, "-exp", "use explicit generation (forward only)");
-    show_switch(out, "-front", "use traditional iterations, with frontier");
-    show_switch(out, "-trad", "use traditional iterations, without frontier");
+    show_switch(out, "-exp", "use explicit generation (forward only)", 'x' == gen_method);
+    show_switch(out, "-front", "use traditional iterations, with frontier", 'f' == gen_method);
+    show_switch(out, "-trad", "use traditional iterations, without frontier", 't' == gen_method);
     show_switch(out, "-tradc dir", "-trad with checkpoints saved in directory dir");
-    show_switch(out, "-dfs", "use default saturation (currently, -sat1)");
-    show_switch(out, "-sat1", "Saturation v1, new implementation");
-    show_switch(out, "-sat2", "Saturation v2");
+    show_switch(out, "-dfs", "use default saturation (currently, -sat1)", 'd' == gen_method);
+    show_switch(out, "-sat1", "Saturation v1, new implementation", '1' == gen_method);
+    show_switch(out, "-sat2", "Saturation v2", '2' == gen_method);
+    show_switch(out, "-sat3", "Saturation v3", '3' == gen_method);
     out << "\n";
     show_switch(out, "-eb N", "Set explicit batch size (default 1024)");
-    show_switch(out, "-vL", "Set verbosity (0..9) for traditional (default 0).");
+    show_switch(out, "-vL", "Set verbosity (0..9) for traditional (default 0)");
 
     show_section(out, "GARBAGE COLLECTION");
     show_switch(out, "-ms", "mark and sweep");
@@ -700,13 +706,8 @@ void rsgen_model::show_usage(std::ostream &out, const char* arg0)
     }
 #ifdef HAVE_LIBGMP
     show_section(out, "CARDINALITY");
-    if (approx) {
-        show_switch(out, "-approx", "approximate cardinalities (default)");
-        show_switch(out, "-exact", "exact cardinalities");
-    } else {
-        show_switch(out, "-approx", "approximate cardinalities");
-        show_switch(out, "-exact", "exact cardinalities (default)");
-    }
+    show_switch(out, "-approx", "approximate cardinalities", approx);
+    show_switch(out, "-exact", "exact cardinalities", !approx);
 #endif
     out << "\n";
 }
@@ -792,7 +793,7 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
     // build initial states
     //
     out << "Building initial\n";
-    minterm initial(Fset);
+    minterm_coll initial(1, Fset);
     build_initial(initial);
     dd_edge init_state(Fset);
     init_state.setLabel("initial");
@@ -800,18 +801,24 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
 
     switch (set_type) {
         case 'i':
-            initial.setValue(1);
-            initial.buildFunction(0, init_state);
+            for (unsigned i=0; i<initial.size(); i++) {
+                initial.at(i).setValue(1);
+            }
+            initial.buildFunctionMax(0, init_state);
             break;
 
         case '+':
-            initial.setValue(0);
-            initial.buildFunction(infty, init_state);
+            for (unsigned i=0; i<initial.size(); i++) {
+                initial.at(i).setValue(0);
+            }
+            initial.buildFunctionMin(infty, init_state);
             break;
 
         default:
-            initial.setValue(true);
-            initial.buildFunction(false, init_state);
+            for (unsigned i=0; i<initial.size(); i++) {
+                initial.at(i).setValue(true);
+            }
+            initial.buildFunctionMax(false, init_state);
     }
 
     //
@@ -883,14 +890,13 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
             break;
 
         case '1':
-            out << " using saturation v1\n";
-            apply(REACHABLE_SATUR(forwd, 1), init_state, nsf, reachable);
+        case '2':
+        case '3':
+            out << " using saturation v" << gen_method << "\n";
+            apply(REACHABLE_SATUR(forwd, gen_method - '0'),
+                    init_state, nsf, reachable);
             break;
 
-        case '2':
-            out << " using saturation v2\n";
-            apply(REACHABLE_SATUR(forwd, 2), init_state, nsf, reachable);
-            break;
 
         case 'x':
             out << " using explicit generation\n";
@@ -947,8 +953,9 @@ void rsgen_model::build_monolithic(MEDDLY::dd_edge &R)
 #ifdef SHOW_MXD_FOREST
     MEDDLY::ostream_output out(std::cerr);
 #endif
-    Fmxd->createConstant(false, R);
-    MEDDLY::dd_edge Re(Fmxd);
+    MEDDLY::forest* mxd = R.getForest();
+    mxd->createConstant(false, R);
+    MEDDLY::dd_edge Re(mxd);
     for (unsigned e=0; e<events.size(); e++) {
         if (events[e]) {
             events[e]->build_nsf(Re);
@@ -962,7 +969,7 @@ void rsgen_model::build_monolithic(MEDDLY::dd_edge &R)
 #ifdef SHOW_MXD_FOREST
     out << "Monolithic relation: " << R << "\n";
     out << "Complete forest:\n";
-    Fmxd->dump(out, ~0);
+    mxd->dump(out, ~0);
 #endif
     R.setLabel("nsf-monolithic");
 }
@@ -999,6 +1006,8 @@ void rsgen_model::show_section(std::ostream &out, const char* sec) const
     out << "\n";
 }
 
+// ******************************************************************
+
 void rsgen_model::show_synopsis(std::ostream &out, const char* arg0,
         const char* usage) const
 {
@@ -1007,6 +1016,8 @@ void rsgen_model::show_synopsis(std::ostream &out, const char* arg0,
         out << "    " << basename(arg0) << " " << usage << "\n";
     }
 }
+
+// ******************************************************************
 
 void rsgen_model::show_description(std::ostream &out, const char* sec,
         const char* para) const
@@ -1033,8 +1044,10 @@ void rsgen_model::show_description(std::ostream &out, const char* sec,
     if (c) out << "\n";
 }
 
+// ******************************************************************
+
 void rsgen_model::show_switch(std::ostream &out, const char* sw,
-        const char* para) const
+        const char* para, bool def) const
 {
     if (sw) {
         char swbuf[11];
@@ -1053,9 +1066,14 @@ void rsgen_model::show_switch(std::ostream &out, const char* sw,
     }
     char word[40];
     int c = 0;
+    const char* lastword = def ? "(default)" : nullptr;
     for (;;) {
-        para = copy_next_word(para, word, 40);
         if (!para) break;
+        para = copy_next_word(para, word, 40);
+        if (!para) {
+            if (!lastword) break;
+            strncpy(word, lastword, 40);
+        }
         unsigned lw = strlen(word);
         if (c + lw + 1 > 58) {
             out << "\n                 ";
@@ -1069,10 +1087,10 @@ void rsgen_model::show_switch(std::ostream &out, const char* sw,
             c += lw + 1;
         }
     }
-    out << "\n";
+    out << ".\n";
 }
 
-//--------------------------------------------------
+// ******************************************************************
 
 void rsgen_model::gen_explicit(const MEDDLY::dd_edge &init,
         MEDDLY::dd_edge &RS)
@@ -1461,6 +1479,28 @@ void rsgen_model::read_oracle(MEDDLY::input &inf, MEDDLY::minterm_coll &mtc)
 
 // ******************************************************************
 
+void rsgen_model::read_oracle(MEDDLY::input &inf, MEDDLY::minterm_coll &mtc,
+        MEDDLY::rangeval val) const
+{
+    inf.stripWS();
+    inf.consumeKeyword("oracle");
+    read_oracle_header(inf);
+    for (;;) {
+        inf.stripWS();
+        if ('[' != inf.next_char()) break;
+
+        mtc.unused().read(inf);
+
+        if (val == mtc.unused().getValue()) {
+            mtc.pushUnused();
+            mtc.expandIfNecessary();
+        }
+    }
+    inf.consumeKeyword("elcaro");
+}
+
+// ******************************************************************
+
 void rsgen_model::verify_oracle(MEDDLY::output &out, std::istream &inf,
         const MEDDLY::dd_edge &reachable)
 {
@@ -1501,6 +1541,34 @@ void rsgen_model::verify_oracle(MEDDLY::output &out, std::istream &inf,
     }
 
     out << "\tperfect match!\n";
+}
+
+// ******************************************************************
+
+void rsgen_model::verify_set(MEDDLY::output &out,
+        const MEDDLY::minterm_coll &MC, const MEDDLY::dd_edge &reachable) const
+{
+    long c = 0; // state counter
+
+    for (MEDDLY::dd_edge::iterator i = reachable.begin(); i; ++i)
+    {
+        if (!matches( 0, MC.at(c), *i)) {
+            out << "\tMarking #" << c << " mismatched\n";
+            out << "\tOracle: ";
+            MC.at(c).show(out);
+            out << "\n";
+            out << "\tOurs  : ";
+            (*i).show(out);
+            out << "\n";
+            throw "mismatch";
+        }
+        c++;
+    } // for loop
+
+    if (c < MC.size()) {
+        out << "\tNot enough markings!\n";
+        throw "mismatch";
+    }
 }
 
 // ******************************************************************

@@ -53,7 +53,7 @@ class hanoi : public rsgen_model {
         virtual void show_usage(std::ostream &out, const char* arg0);
 
         virtual bool build_model(MEDDLY::output &out);
-        virtual void build_initial(MEDDLY::minterm &init);
+        virtual void build_initial(MEDDLY::minterm_coll &init);
 
     protected:
         virtual bool known_cardinality(double &card) const;
@@ -187,8 +187,8 @@ void hanoi::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "rings", "number of rings");
 
     show_section(out, "ORDERING OPTIONS");
-    show_switch(out, "-o", "Order the variables so that the smallest ring is the bottom-most variable in the MDD (default).");
-    show_switch(out, "-O", "Order the variables so that the largest ring is the bottom-most variable in the MDD.");
+    show_switch(out, "-o", "Order the variables so that the smallest ring is the bottom-most variable in the MDD", !reverse_order);
+    show_switch(out, "-O", "Order the variables so that the largest ring is the bottom-most variable in the MDD", reverse_order);
 
     rsgen_model::show_usage(out);
 }
@@ -262,9 +262,10 @@ bool hanoi::build_model(MEDDLY::output &out)
 
 // ******************************************************************
 
-void hanoi::build_initial(MEDDLY::minterm &init)
+void hanoi::build_initial(MEDDLY::minterm_coll &init)
 {
-    init.setAllVars(0);
+    init.unused().setAllVars(0);
+    init.pushUnused();
 }
 
 // ******************************************************************

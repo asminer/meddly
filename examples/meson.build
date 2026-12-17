@@ -58,7 +58,7 @@ executable(
 executable(
     'knight',
     'knight.cc',
-    dependencies: [ gmp_dep, meddly_dep]
+    dependencies: [ gmp_dep, meddly_dep, rsgen_model_dep ]
 )
 
 ######################################################################
@@ -66,6 +66,14 @@ executable(
 executable(
     'knight2',
     'knight2.cc',
+    dependencies: [ gmp_dep, meddly_dep]
+)
+
+######################################################################
+
+executable(
+    'knight_csp',
+    'knight_csp.cc',
     dependencies: [ gmp_dep, meddly_dep]
 )
 
@@ -123,6 +131,14 @@ executable(
     'qc2',
     'qc2.cc',
     dependencies: [ gmp_dep, meddly_dep]
+)
+
+######################################################################
+
+executable(
+    'rubik',
+    'rubik.cc',
+    dependencies: [ gmp_dep, meddly_dep, rsgen_model_dep ]
 )
 
 ######################################################################

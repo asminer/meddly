@@ -240,8 +240,8 @@ class rsgen_model {
         */
         virtual bool build_model(MEDDLY::output &out) = 0;
 
-        /// Build the initial state, as a minterm.
-        virtual void build_initial(MEDDLY::minterm &init) = 0;
+        /// Build the initial states, as a collection of minterms.
+        virtual void build_initial(MEDDLY::minterm_coll &init) = 0;
 
         /**
             Generate.
@@ -288,8 +288,12 @@ class rsgen_model {
         /// Options helper: show a switch and description
         /// (description lines are automatically split).
         /// switches should be 10 chars or fewer.
-        void show_switch(std::ostream &out, const char* sw, const char* desc)
-            const;
+        ///     @param  out     Output stream
+        ///     @param  sw      Switch name
+        ///     @param  desc    Description
+        ///     @param  def     If true, this is the default option.
+        void show_switch(std::ostream &out, const char* sw, const char* desc,
+                bool def=false) const;
 
 
         void gen_explicit(const MEDDLY::dd_edge &init, MEDDLY::dd_edge &RS);
@@ -306,6 +310,10 @@ class rsgen_model {
 
         inline void add_event(event* e) {
             if (e) events.push_back(e);
+        }
+
+        inline const std::vector <event*> & get_events() const {
+            return events;
         }
 
         /**
@@ -382,6 +390,9 @@ class rsgen_model {
         inline bool is_forward() const {
             return forwd;
         }
+        inline void set_forward(bool f) {
+            forwd = f;
+        }
         inline const char* get_direction() const {
             return forwd ? "forward" : "backward";
         }
@@ -442,6 +453,16 @@ class rsgen_model {
         void read_oracle(MEDDLY::input &inf, MEDDLY::minterm_coll &mtc) const;
 
         /**
+            Read in selected minterms from an "oracle",
+            into a minterm collection.
+                @param  inf     File to read from
+                @param  mtc     Collection to read into
+                @param  val     Value to match
+        */
+        void read_oracle(MEDDLY::input &inf, MEDDLY::minterm_coll &mtc,
+                MEDDLY::rangeval val) const;
+
+        /**
             Verify reachset / distance function edge
                 @param  out     Output stream for progress / feedback
                 @param  inf     File stream for the oracle
@@ -449,6 +470,16 @@ class rsgen_model {
          */
         void verify_oracle(MEDDLY::output &out, std::istream &inf,
                 const MEDDLY::dd_edge &e);
+
+        /**
+            Verify a set against a collection of minterms.
+            Throws "mismatch" on mismatch.
+                @param  out     Output stream for progress / feedback
+                @param  mtc     Collection of minterms to compare against
+                @param  e       Edge encoding a set
+        */
+        void verify_set(MEDDLY::output &out, const MEDDLY::minterm_coll &mtc,
+                const MEDDLY::dd_edge &e) const;
 
         /**
             Override in derived classes, to add header information
@@ -492,6 +523,7 @@ class rsgen_model {
             // 'd': default saturation
             // '1': saturation v1
             // '2': saturation v2
+            // '3': saturation v3
 
         // relation type
         char reltype;

@@ -19,14 +19,548 @@
 #ifndef MEDDLY_PREPOST_SETS_H
 #define MEDDLY_PREPOST_SETS_H
 
-namespace MEDDLY {
-    class binary_factory;
-    binary_factory& PRE_IMAGE();
-    binary_factory& POST_IMAGE();
+#include "../defines.h"
+#include "../forest.h"
+#include "../oper_unary.h"
+#include "../oper_binary.h"
+#include "../ops_builtin.h"
+#include "../ct_vector.h"
+#include "../forest_levels.h"
+#include "../forest_edgerules.h"
 
-    binary_factory& VM_MULTIPLY();
-    binary_factory& MV_MULTIPLY();
+#include "prepost_common.h"
+#include "../operators.h"
+
+/*
+    Template class for pre-image and post-image operations on sets,
+    when the relation is MT-based.
+    This includes vector-matrix and matrix-vector multiplications.
+
+    Template parameters:
+
+        EOP: one of the EdgeOp classes in forests_edgerules.h.
+
+        FORWD: if true, do post-image (one step forward), otherwise
+                        do pre-image  (one step backward).
+
+        ATYPE: arithmetic type class, must provide the following methods.
+
+            /// Get the operation name, for display purposes
+            static const char* name(bool forwd);
+
+            /// Return true if the given edge is unreachable
+            static bool isUnreachable(const edge_value &cv, node_handle c);
+
+            /// Set an edge to be unreachable
+            static void setUnreachable(edge_value &cv, node_handle &c);
+
+            /// Set all edges of an unpacked node to unreachable
+            static void setAllUnreachable(unpacked_node *u);
+
+            /// Get the accumulate operation for result nodes.
+            static binary_operation* accumulateOp(const forest* resF);
+
+            /// Apply the operation when b is a terminal node.
+            static void apply(
+                const forest* fa, const edge_value &av, node_handle a,
+                const forest* fb, node_handle b,
+                const forest* fc, edge_value &cv, node_handle &c
+            );
+
+*/
+namespace MEDDLY {
+
+    template <class EOP, class ATYPE>
+    class prepost_set_mtrel : public binary_operation {
+        public:
+            prepost_set_mtrel(bool fwd, forest* arg1, forest* arg2,
+                    forest* res, bool swap=false);
+
+            virtual ~prepost_set_mtrel();
+
+            virtual void compute(int L, unsigned in,
+                    const edge_value &av, node_handle ap,
+                    const edge_value &bv, node_handle bp,
+                    edge_value &cv, node_handle &cp);
+
+        protected:
+            void _compute(int L, const edge_value &av, node_handle A,
+                    node_handle B, edge_value &cv, node_handle &C);
+
+        private:
+            inline const edge_value &edgeval(unpacked_node *U, unsigned i) const
+            {
+                if (EOP::hasEdgeValues()) {
+                    return U->edgeval(i);
+                } else {
+                    return nothing;
+                }
+            }
+
+            //
+            // Correctly do C[i] = C[i] + <v, p>
+            //
+            inline void addToCi(int nextL, unpacked_node *C, unsigned i,
+                    const edge_value &v, node_handle p)
+            {
+                // This case should be caught already
+                MEDDLY_DCASSERT( !ATYPE::isUnreachable(v, p) );
+                if (ATYPE::isUnreachable(edgeval(C, i), C->down(i)))
+                {
+                    C->setFull(i, v, p);
+                    return;
+                }
+                edge_value  newdv;
+                node_handle newdp;
+                accumulateOp->compute(nextL, ~0,
+                    edgeval(C, i), C->down(i), v, p, newdv, newdp
+                );
+                resF->unlinkNode(p);
+                resF->unlinkNode(C->down(i));
+                C->setFull(i, newdv, newdp);
+            }
+
+        private:
+            ct_entry_type* ct;
+            binary_operation* accumulateOp;
+            const bool swap_opnds;
+#ifdef TRACE
+            ostream_output out;
+            unsigned top_count;
+#endif
+            edge_value nothing;
+            bool forced_by_levels;
+
+            const bool FORWD;
+    }; // class prepost_set_mtrel
+}; // namespace MEDDLY
+
+// ************************************************************************
+
+template <class EOP, class ATYPE>
+MEDDLY::prepost_set_mtrel<EOP, ATYPE>
+    ::prepost_set_mtrel(bool fwd, forest* arg1, forest* arg2, forest* res,
+        bool swap) : binary_operation(
+            swap ? arg2 : arg1,
+            swap ? arg1 : arg2, res), swap_opnds(swap), FORWD(fwd)
+#ifdef TRACE
+      , out(std::cout), top_count(0)
+#endif
+{
+    checkDomains(__FILE__, __LINE__);
+    checkRelations(__FILE__, __LINE__, SET, RELATION, SET);
+    checkLabelings(__FILE__, __LINE__,
+        res->getEdgeLabeling(),
+        edge_labeling::MULTI_TERMINAL,
+        res->getEdgeLabeling()
+    );
+
+    if (arg1F->getRangeType() != resF->getRangeType()) {
+        throw error(error::TYPE_MISMATCH, __FILE__, __LINE__);
+    }
+
+    //
+    // Addition operation for the vector-matrix multiply.
+    //  union for pre/post image, addition otherwise.
+    //
+    accumulateOp = ATYPE::accumulateOp(res);
+    MEDDLY_DCASSERT(accumulateOp);
+
+    //
+    // Do we need to recurse by levels and store level info in the CT?
+    // YES, if the set and relation are both fully-reduced.
+    // (If the set is quasi reduced, we will recurse by levels anyway.)
+    // (If the relation is identity-reduced, we can skip levels.)
+    //
+    forced_by_levels = arg1->isFullyReduced() && arg2->isFullyReduced();
+
+    //
+    // Build compute table key and result types.
+    //
+    ct = new ct_entry_type(ATYPE::name(FORWD));
+    if (forced_by_levels) {
+        if (swap_opnds) {
+            ct->setFixed('I', arg2, arg1);
+        } else {
+            ct->setFixed('I', arg1, arg2);
+        }
+    } else {
+        if (swap_opnds) {
+            ct->setFixed(arg2, arg1);
+        } else {
+            ct->setFixed(arg1, arg2);
+        }
+    }
+    if (EOP::hasEdgeValues()) {
+        ct->setResult(EOP::edgeValueTypeLetter(), res);
+    } else {
+        ct->setResult(res);
+    }
+    ct->doneBuilding();
 }
+
+template <class EOP, class ATYPE>
+MEDDLY::prepost_set_mtrel<EOP, ATYPE>::~prepost_set_mtrel()
+{
+    ct->markForDestroy();
+}
+
+template <class EOP, class ATYPE>
+void MEDDLY::prepost_set_mtrel<EOP, ATYPE>
+    ::compute(int L, unsigned /* in */,
+        const edge_value &av, node_handle ap,
+        const edge_value &bv, node_handle bp,
+        edge_value &cv, node_handle &cp)
+{
+#ifdef TRACE
+    out.indentation(0);
+    ++top_count;
+    out << ATYPE::name(FORWD) << " #" << top_count << " begin\n";
+#endif
+
+    MEDDLY_DCASSERT(bv.isVoid());
+
+    if (swap_opnds) {
+        _compute(L, bv, bp, ap, cv, cp);
+    } else {
+        _compute(L, av, ap, bp, cv, cp);
+    }
+
+#ifdef TRACE
+    out << ATYPE::name(FORWD) << " #" << top_count << " end\n";
+#endif
+}
+
+template <class EOP, class ATYPE>
+void MEDDLY::prepost_set_mtrel<EOP, ATYPE>::_compute(int L,
+        const edge_value &av, node_handle A, node_handle B,
+        edge_value &cv, node_handle &C)
+{
+    // **************************************************************
+    //
+    // Determine level information
+    //
+    // **************************************************************
+    const int Alevel = arg1F->getNodeLevel(A);
+    const int Blevel = ABS(arg2F->getNodeLevel(B));
+    const int Clevel = forced_by_levels ? L : MAX(Alevel, Blevel);
+    const int nextL = MDD_levels::downLevel(Clevel);
+
+    // **************************************************************
+    //
+    // Check terminal cases
+    //
+    // **************************************************************
+    if (0==B || ATYPE::isUnreachable(av, A)) {
+        ATYPE::setUnreachable(cv, C);
+        EOP::accumulateOp(cv, av);
+        C = resF->makeRedundantsTo(C, Clevel, L);
+        return;
+    }
+
+    if (arg2F->isTerminalNode(B) && (0==L || arg2F->isIdentityReduced())) {
+        //
+        // We're either at the bottom,
+        // or the matrix is an identity (or a scalar times identity).
+        // Treat that case quickly.
+        //
+        ATYPE::apply(arg1F, av, A, arg2F, B, resF, cv, C);
+        return;
+    }
+
+#ifdef TRACE
+    out << ATYPE::name(FORWD) << " prepost_set_mtrel::compute(" << L << ", ";
+    arg1F->showEdge(out, av, A);
+    out << ", " << B << ")\n";
+    out << "A: #" << A << " ";
+    arg1F->showNode(out, A, SHOW_DETAILS);
+    out << "\n";
+    out << "B: #" << B << " ";
+    arg2F->showNode(out, B, SHOW_DETAILS);
+    out << "\n";
+    // out << A << " level " << Alevel << "\n";
+    // out << B << " level " << Blevel << "\n";
+    out << "result level " << Clevel << "\n";
+#endif
+
+    // **************************************************************
+    //
+    // Check the compute table
+    //
+    // **************************************************************
+    ct_vector key(ct->getKeySize());
+    ct_vector res(ct->getResultSize());
+    if (forced_by_levels) {
+        key[0].setI(L);
+        key[1].setN(A);
+        key[2].setN(B);
+    } else {
+        key[0].setN(A);
+        key[1].setN(B);
+    }
+
+    if (ct->findCT(key, res)) {
+        //
+        // compute table hit
+        //
+        if (EOP::hasEdgeValues()) {
+            res[0].get(cv);
+            EOP::accumulateOp(cv, av);
+            C = resF->linkNode(res[1].getN());
+            EOP::normalize(cv, C);
+        } else {
+            EOP::clear(cv);
+            C = resF->linkNode(res[0].getN());
+        }
+#ifdef TRACE
+        out << "CT hit ";
+        key.show(out);
+        out << " -> ";
+        res.show(out);
+        out << "\n";
+#endif
+        C = resF->makeRedundantsTo(C, Clevel, L);
+        return;
+        //
+        // done compute table hit
+        //
+    }
+
+    // **************************************************************
+    //
+    // Compute table 'miss'; do computation
+    //
+    // **************************************************************
+
+    //
+    // Set up unpacked nodes
+    //
+
+    unpacked_node* Au = unpacked_node::New(arg1F, FULL_ONLY);
+    if (Alevel != Clevel) {
+        edge_value zero;
+        EOP::clear(zero);
+        Au->initRedundant(Clevel, zero, A);
+    } else {
+        Au->initFromNode(A);
+    }
+
+    rel_node* Brn;
+    if (Blevel != Clevel) {
+        Brn = nullptr;
+    } else {
+        Brn = arg2F->buildRelNode(B);
+    }
+
+#ifdef TRACE
+    out << "A: ";
+    Au->show(out, true);
+    out << "\nB: ";
+    if (Brn) {
+        Brn->show(out);
+    } else {
+        out << "identity to " << B;
+    }
+    out.indent_more();
+    out.put('\n');
+#endif
+
+    //
+    // Initialize result
+    //
+    unpacked_node* Cu = unpacked_node::newWritable(resF, Clevel, FULL_ONLY);
+    ATYPE::setAllUnreachable(Cu);
+
+    //
+    // Recurse
+    //
+    if (!Brn) {
+        if (arg2F->isFullyReduced()) {
+            //
+            // Skipped Fully level(s)
+            //
+            // Forward:  C[j] = C[j] + A[i] * B, for all i,j
+            // Backward: C[i] = C[i] + B * A[j], for all i,j
+            //
+            // That's really the same thing, so we'll do:
+            // for all i s.t. A[i] != 0
+            //     tmp = A[i] * B
+            //     for all j
+            //         C[j] = C[j] + tmp
+            //
+            for (unsigned i=0; i<Au->getSize(); i++) {
+                if (ATYPE::isUnreachable(edgeval(Au, i), Au->down(i))) {
+                    continue;
+                }
+                node_handle ab_p;
+                edge_value  ab_v;
+                _compute(nextL, edgeval(Au, i), Au->down(i), B, ab_v, ab_p);
+                if (ATYPE::isUnreachable(ab_v, ab_p)) {
+                    continue;
+                }
+                for (unsigned j=0; j<Cu->getSize(); j++) {
+                    addToCi(nextL, Cu, j, ab_v, resF->linkNode(ab_p));
+                }
+                resF->unlinkNode(ab_p);
+            } // for zi
+        } else {
+            //
+            //  Skipped Identity level(s)
+            //
+            //  For both forward and backward, compute
+            //      C[i] = A[i] * B
+            //  for all i.
+            //
+            MEDDLY_DCASSERT(arg2F->isIdentityReduced());
+            for (unsigned i=0; i<Au->getSize(); i++) {
+                if (ATYPE::isUnreachable(edgeval(Au, i), Au->down(i))) {
+                    continue;
+                }
+                edge_value  ab_v;
+                node_handle ab_p;
+                _compute(nextL, edgeval(Au, i), Au->down(i), B, ab_v, ab_p);
+                Cu->setFull(i, ab_v, ab_p);
+            }
+        }
+    } else {
+        //
+        // Non-identity level
+        //
+        if (FORWD) {
+            /*
+             * Go forward one step.
+             */
+            unpacked_node* Bu = unpacked_node::New(arg2F, SPARSE_ONLY);
+
+            for (unsigned i=0; i<Au->getSize(); i++) {
+                if (ATYPE::isUnreachable(edgeval(Au, i), Au->down(i))) {
+                    continue;
+                }
+                if (Brn->outgoing(i, *Bu)) {
+                    for (unsigned zj=0; zj<Bu->getSize(); zj++) {
+                        const unsigned j = Bu->index(zj);
+#ifdef TRACE
+                        out << A << "x" << B << " computes  "
+                            << i << ">->" << j << ": "
+                            << Au->down(i) << "x" << Bu->down(zj) << "\n";
+#endif
+                        // C[j] = C[j] + A[i] * B[i,j]
+                        node_handle cdp;
+                        edge_value  cdv;
+                        _compute(nextL, edgeval(Au, i), Au->down(i),
+                                Bu->down(zj), cdv, cdp);
+                        if (!ATYPE::isUnreachable(cdv, cdp)) {
+                            addToCi(nextL, Cu, j, cdv, cdp);
+                        }
+#ifdef TRACE
+                        out << A << "x" << B << " completed "
+                            << i << ">->" << j << "; C is now ";
+
+                        Cu->show(out, false);
+                        out << "\n";
+#endif
+                    } // for zj
+                } // if brn[i]
+            } // for zi
+            unpacked_node::Recycle(Bu);
+        } else {
+            /*
+             * Go backward one step.
+             */
+            const unsigned kSize = unsigned(resF->getLevelSize(Clevel));
+            unpacked_node* Bu = unpacked_node::New(arg2F, FULL_ONLY);
+            for (unsigned i=0; i<kSize; i++) {
+                if (Brn->outgoing(i, *Bu)) {
+                    for (unsigned j=0; j<Au->getSize(); j++) {
+                        if (ATYPE::isUnreachable(edgeval(Au, j), Au->down(j))) {
+                            continue;
+                        }
+#ifdef TRACE
+                        out << A << "x" << B << " computes  "
+                            << i << "<-<" << j << ": "
+                            << Au->down(j) << "x" << Bu->down(j) << "\n";
+#endif
+                        if (Bu->down(j)) {
+                            // C[i] = C[i] + B[i,j] * A[j]
+                            node_handle cdp;
+                            edge_value  cdv;
+                            _compute(nextL, edgeval(Au, j), Au->down(j),
+                                    Bu->down(j), cdv, cdp);
+                            if (!ATYPE::isUnreachable(cdv, cdp)) {
+                                addToCi(nextL, Cu, i, cdv, cdp);
+                            }
+                        } // if bu[j]
+#ifdef TRACE
+                        out << A << "x" << B << " completed "
+                            << i << "<-<" << j << "; C is now ";
+
+                        Cu->show(out, false);
+                        out << "\n";
+#endif
+                    } // for zj
+                } // if brn[i]
+            } // for i
+            unpacked_node::Recycle(Bu);
+        }
+    }
+
+#ifdef TRACE
+    out.indent_less();
+    out.put('\n');
+    out << ATYPE::name(FORWD) << " prepost_set_mtrel::compute(" << L << ", ";
+    arg1F->showEdge(out, av, A);
+    out << ", " << B << ") done\n";
+    out << "  A: #" << A << ": ";
+    arg1F->showNode(out, A, SHOW_DETAILS);
+    out << "\n  B: #" << B << ": ";
+    if (Brn) {
+        Brn->show(out);
+    } else {
+        out << "identity to " << B;
+    }
+    out << "\n  C: ";
+    Cu->show(out, true);
+    out << "\n";
+#endif
+
+    //
+    // Reduce
+    //
+    resF->createReducedNode(Cu, cv, C);
+#ifdef TRACE
+    out << "reduced to ";
+    resF->showEdge(out, cv, C);
+    out << ": ";
+    resF->showNode(out, C, SHOW_DETAILS);
+    out << "\n";
+#endif
+
+    //
+    // Save result in CT
+    //
+    if (EOP::hasEdgeValues()) {
+        res[0].set(cv);
+        res[1].setN(C);
+    } else {
+        res[0].setN(C);
+    }
+    ct->addCT(key, res);
+
+    //
+    // Cleanup
+    //
+    arg2F->doneRelNode(Brn);
+    unpacked_node::Recycle(Au);
+
+    //
+    // Adjust result
+    //
+    C = resF->makeRedundantsTo(C, Clevel, L);
+    EOP::accumulateOp(cv, av);
+    EOP::normalize(cv, C);
+}
+
+
 
 #endif
 

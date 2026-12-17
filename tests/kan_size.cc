@@ -16,11 +16,7 @@
     along with this library.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include <cstdlib>
 #include <iostream>
-#include <iomanip>
-#include <string.h>
-
 #include "kan_base.h"
 
 // ============================================
@@ -38,10 +34,6 @@ const int nstop = 10;
 class kanban : public kanban_base {
     public:
         kanban();
-
-        inline void setN(int n) {
-            N = n;
-        }
 
         virtual void after_generation(MEDDLY::output &out,
                 const MEDDLY::dd_edge &e);

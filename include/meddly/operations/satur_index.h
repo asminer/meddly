@@ -92,6 +92,9 @@ class MEDDLY::satur_index_basic {
             graph.restart(n);
             queue.clear();
         }
+        inline bool emptyRelation() const {
+            return 0 == graph.getNode();
+        }
         inline void wasUpdated(unsigned i) {
             if (queue.isFront(i)) {
                 curr_ptr = -1;

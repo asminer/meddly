@@ -16,26 +16,18 @@
     along with this library.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "meddly/defines.h"
-#include "meddly/operations/prepost_rels.h"
-
-#include "meddly/ops_builtin.h"
-#include "meddly/ct_vector.h"
-#include "meddly/oper_unary.h"
-#include "meddly/oper_binary.h"
-
-#include "meddly/ct_entry_key.h"
-#include "meddly/ct_entry_result.h"
-#include "meddly/compute_table.h"
-#include "meddly/forest_levels.h"
-#include "meddly/forest_edgerules.h"
-
-// #define TRACE_ALL_OPS
 // #define TRACE
 
-#ifdef TRACE
-#include "meddly/operators.h"
-#endif
+#include "meddly/operations/prepost.h"
+#include "meddly/operations/prepost_sets.h"
+#include "meddly/operations/prepost_rels.h"
+
+namespace MEDDLY {
+    class VM_MULTIPLY_factory;
+    class MV_MULTIPLY_factory;
+};
+
+// old relation stuff
 
 namespace MEDDLY {
     class image_op_evplus2;
@@ -43,6 +35,219 @@ namespace MEDDLY {
 
     binary_list TC_POST_IMAGE_cache;
 };
+
+
+// ******************************************************************
+// *                                                                *
+// *                      mt_vectXmatr  struct                      *
+// *                                                                *
+// ******************************************************************
+
+namespace MEDDLY {
+    template <class TTYPE>
+    struct mt_vectXmatr {
+        inline static const char* name(bool forwd)
+        {
+            return forwd ? "VM-multiply" : "MV-multiply";
+        }
+
+        /// Get the accumulate operation for result nodes.
+        inline static binary_operation* accumulateOp(forest* resF)
+        {
+            return build(PLUS, resF, resF, resF);
+        }
+
+        /// Does the edge correspond to an unreachable state?
+        inline static bool isUnreachable(const edge_value &ev, node_handle p)
+        {
+            IGNORE_UNUSED(ev);
+            MEDDLY_DCASSERT(ev.isVoid());
+            return 0==p;
+        }
+        inline static void setUnreachable(edge_value &v, node_handle &p)
+        {
+            v.set();
+            p = 0;
+        }
+        inline static void setAllUnreachable(unpacked_node *U)
+        {
+            U->clear(0, U->getSize());
+        }
+
+        /// Apply the operation when b is a terminal node.
+        static void apply(forest* fa, const edge_value &av, node_handle a,
+                          const forest* fb, node_handle b,
+                          forest* fc, edge_value &cv, node_handle &c)
+        {
+            MEDDLY_DCASSERT(b<0);
+            TTYPE mxdval;
+            fb->getValueFromHandle(b, mxdval);
+            binary_operation* mult = build(MULTIPLY, fa, fa, fc);
+            node_handle fa_mxdval = fa->handleForValue(mxdval);
+
+            edge_value dummy;
+            dummy.set();
+            mult->compute(fa->getNodeLevel(a), ~0,
+                av, a, dummy, fa_mxdval,
+                cv, c);
+        }
+
+    };
+};
+
+
+// ******************************************************************
+// *                                                                *
+// *                 _IMAGE_factory  template class                 *
+// *                                                                *
+// ******************************************************************
+
+#define IMG_DOC_LEN 1100
+
+namespace MEDDLY {
+    template <bool FWD>
+    class _IMAGE_factory : public binary_factory {
+        public:
+            virtual void setup();
+            virtual binary_operation*
+                build_new(forest* a, forest* b, forest* c);
+        private:
+            char docs[IMG_DOC_LEN];
+    };
+};
+
+// ******************************************************************
+
+template <bool FWD>
+void MEDDLY::_IMAGE_factory <FWD>::setup()
+{
+    snprintf(docs, IMG_DOC_LEN, "Follow edges %s in a transition relation, for exactly one step. The first operand should be a set/vector. The second operand should be a relation/matrix, with range type boolean. The result should be a set/vector, and should have the same range and edge labeling type as the first operand. All forests should be over the same domain.\nIf the output function has type BOOLEAN, then the output value is true if and only if one of the input states has an %s the output state.\nIf the output function has type INTEGER, then the first operand is assumed to be a distance function over states, and the output value is one plus the minimum over all input states that have an %s the output state. For multi-terminal forests, a zero value is used to indicate unreachable or undefined distances, a one value is used for initial states, and the result forest should be fully reduced. For EV+ forests, positive infinity is used to indicate unreachable or undefined distances, and a zero value is used for initial states.",
+            FWD ? "forward" : "backward",
+            FWD ? "outgoing edge to" : "incoming edge from",
+            FWD ? "outgoing edge to" : "incoming edge from");
+
+    _setup(__FILE__, FWD ? "POST_IMAGE" : "PRE_IMAGE", docs);
+}
+
+template <bool FWD>
+MEDDLY::binary_operation*
+MEDDLY::_IMAGE_factory <FWD>::build_new(forest* a, forest* b, forest* c)
+{
+    if (a->getEdgeLabeling() == edge_labeling::MULTI_TERMINAL) {
+
+        switch (c->getRangeType()) {
+            case range_type::BOOLEAN:
+                return new prepost_set_mtrel<EdgeOp_none,
+                            mt_prepost>(FWD, a, b, c);
+
+            case range_type::INTEGER:
+                if (c->isFullyReduced())  {
+                    return new prepost_set_mtrel<EdgeOp_none,
+                            mt_distance>(FWD, a, b, c);
+                }
+                /* fallthrough */
+
+            default:
+                return nullptr;
+        }
+    }
+
+    if (a->getEdgeLabeling() == edge_labeling::EVPLUS) {
+
+        switch (a->getEdgeType()) {
+            case edge_type::INT:
+                return new prepost_set_mtrel<EdgeOp_plus<int>,
+                            ev_prepost<int> > (FWD, a, b, c);
+
+            case edge_type::LONG:
+                return new prepost_set_mtrel<EdgeOp_plus<long>,
+                            ev_prepost<long> > (FWD, a, b, c);
+
+            default:
+                return nullptr;
+        };
+    }
+    return nullptr;
+}
+
+// ******************************************************************
+// *                                                                *
+// *                   VM_MULTIPLY_factory  class                   *
+// *                                                                *
+// ******************************************************************
+
+class MEDDLY::VM_MULTIPLY_factory : public binary_factory {
+    public:
+        virtual void setup();
+        virtual binary_operation* build_new(forest* a, forest* b, forest* c);
+};
+
+// ******************************************************************
+
+void MEDDLY::VM_MULTIPLY_factory::setup()
+{
+    _setup(__FILE__, "VM_MULTIPLY", "Vector matrix multiply. The first operand is a vector (MDD), the second operand is a matrix (MxD), and the result is a vector (MDD). All forests must multi-terminal and over the same domain.");
+}
+
+MEDDLY::binary_operation*
+MEDDLY::VM_MULTIPLY_factory::build_new(forest* a, forest* b, forest* c)
+{
+    switch (c->getRangeType()) {
+        case range_type::INTEGER:
+            return new prepost_set_mtrel<EdgeOp_none,
+                            mt_vectXmatr<int> >(true, a, b, c);
+
+        case range_type::REAL:
+            return new prepost_set_mtrel<EdgeOp_none,
+                            mt_vectXmatr<float> >(true, a, b, c);
+
+        default:
+            throw error(error::TYPE_MISMATCH, __FILE__, __LINE__);
+    }
+}
+
+// ******************************************************************
+// *                                                                *
+// *                   MV_MULTIPLY_factory  class                   *
+// *                                                                *
+// ******************************************************************
+
+class MEDDLY::MV_MULTIPLY_factory : public binary_factory {
+    public:
+        virtual void setup();
+        virtual binary_operation* build_new(forest* a, forest* b, forest* c);
+};
+
+// ******************************************************************
+
+void MEDDLY::MV_MULTIPLY_factory::setup()
+{
+    _setup(__FILE__, "MV_MULTIPLY", "Matrix vector multiply. The first operand is a matrix (MxD), the second operand is a vector (MDD), and the result is a vector (MDD). All forests must multi-terminal and over the same domain.");
+}
+
+MEDDLY::binary_operation*
+MEDDLY::MV_MULTIPLY_factory::build_new(forest* a, forest* b, forest* c)
+{
+    switch (c->getRangeType()) {
+        case range_type::INTEGER:
+            return new prepost_set_mtrel<EdgeOp_none,
+                            mt_vectXmatr<int> >(false, a, b, c, true);
+
+        case range_type::REAL:
+            return new prepost_set_mtrel<EdgeOp_none,
+                            mt_vectXmatr<float> >(false, a, b, c, true);
+
+        default:
+            throw error(error::TYPE_MISMATCH, __FILE__, __LINE__);
+    }
+}
+
+// ************************************************************************
+// ************************************************************************
+// UGLY OLD relation STUFF, still to be fixed
+
+#include "meddly/ct_entry_key.h"
+#include "meddly/ct_entry_result.h"
 
 // ******************************************************************
 // *                                                                *
@@ -324,11 +529,40 @@ void MEDDLY::tcXrel_evplus::processTerminals(long ev, node_handle evmxd, node_ha
 }
 
 
+
+// ************************************************************************
+// ************************************************************************
 // ******************************************************************
 // *                                                                *
 // *                           Front  end                           *
 // *                                                                *
 // ******************************************************************
+
+MEDDLY::binary_factory& MEDDLY::PRE_IMAGE()
+{
+    static _IMAGE_factory<false> F;
+    return F;
+}
+
+MEDDLY::binary_factory& MEDDLY::POST_IMAGE()
+{
+    static _IMAGE_factory<true> F;
+    return F;
+}
+
+MEDDLY::binary_factory& MEDDLY::VM_MULTIPLY()
+{
+    static VM_MULTIPLY_factory F;
+    return F;
+}
+
+MEDDLY::binary_factory& MEDDLY::MV_MULTIPLY()
+{
+    static MV_MULTIPLY_factory F;
+    return F;
+}
+
+//
 
 MEDDLY::binary_operation* MEDDLY::TC_POST_IMAGE(forest* a, forest* b, forest* c)
 {
