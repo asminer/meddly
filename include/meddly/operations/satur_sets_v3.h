@@ -263,6 +263,15 @@ void MEDDLY::saturation3_set_mtrel<EOP, ATYPE>
 {
     MEDDLY_DCASSERT(bv.isVoid());
     IGNORE_UNUSED(bv);
+#ifdef SAT3_A
+    std::cout << "Saturate3.A: saturate asap\n";
+#else
+#ifdef SAT3_B
+    std::cout << "Saturate3.B: saturate after union\n";
+#else
+    std::cout << "Saturate3.C: saturate before fire\n";
+#endif
+#endif
 
 #ifdef TRACE
     out.indentation(0);
@@ -419,7 +428,7 @@ void MEDDLY::saturation3_set_mtrel<EOP, ATYPE>::saturate(int L,
         explorers[L].confirm(i);
         edge_value cdv;
         node_handle cdp;
-#ifdef SAT3_EAGER
+#if defined SAT3_A || defined SAT3_B
         saturate(L-1, edgeval(Au, z), Au->down(z),
             explorers[L].getDiagonal(i), cdv, cdp);
 #else
@@ -463,7 +472,7 @@ void MEDDLY::saturation3_set_mtrel<EOP, ATYPE>::saturate(int L,
         explorers[L].confirm(j);
 
         if (i == j) {
-#ifndef SAT3_EAGER
+#if ! (defined SAT3_A || defined SAT3_B)
             saturate(L-1, edgeval(Cu, i), Cu->down(i), d, nev, ndp);
             resF->unlinkNode(Cu->down(i));
             Cu->setFull(i, nev, ndp);
@@ -477,12 +486,19 @@ void MEDDLY::saturation3_set_mtrel<EOP, ATYPE>::saturate(int L,
         fireOp->compute(L-1, ~0, edgeval(Cu, i), Cu->down(i), nothing, d,
                 nev, ndp);
 
+#ifdef SAT3_A
+        edge_value nev2(nev);
+        node_handle ndp2(ndp);
+        saturate(L-1, nev2, ndp2, explorers[L].getDiagonal(j), nev, ndp);
+        resF->unlinkNode(ndp2);
+#endif
+
         if (addToCi(L-1, Cu, j, nev, ndp)) {
 #ifdef TRACE
             out << "element " << j << " was updated\n";
 #endif
             explorers[L].wasUpdated(j);
-#ifdef SAT3_EAGER
+#ifdef SAT3_B
             saturate(L-1, edgeval(Cu, j), Cu->down(j),
                     explorers[L].getDiagonal(j), nev, ndp);
             resF->unlinkNode(Cu->down(j));

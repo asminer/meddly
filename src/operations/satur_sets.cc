@@ -38,7 +38,9 @@
 
 #define COUNT_CALLS
 
-#define SAT3_EAGER       // Less lazy version of Saturation 3
+#define SAT3_A          // basically saturation 2
+// #define SAT3_B          // saturate after unioning
+// if none of those then sat3 saturates before firing
 
 #include "meddly/operations/satur_sets_v1.h"
 #include "meddly/operations/satur_sets_v2.h"
