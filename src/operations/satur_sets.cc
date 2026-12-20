@@ -38,7 +38,7 @@
 
 #define COUNT_CALLS
 
-#define SAT3_A          // basically saturation 2
+// #define SAT3_A          // basically saturation 2
 // #define SAT3_B          // saturate after unioning
 // if none of those then sat3 saturates before firing
 
