@@ -88,7 +88,7 @@ runWithTimeout()
 
     echo "Running $exe $@ > $outf"
 
-    examples/$exe $@ > $outf 2>&1 &
+    nice examples/$exe $@ > $outf 2>&1 &
     PID=$!
 
     SECONDS=0
