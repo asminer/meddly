@@ -9,6 +9,7 @@ from pathlib import Path
 class mystats:
     def __init__(self, fn):
         self._timedout = False
+        self._memout = False
         self._fileerr = False
         self._gentime = None
         self._peakmdd = None
@@ -19,6 +20,9 @@ class mystats:
                 for line in infile:
                     if "Timeout exceeded" in line:
                         self._timedout = True
+                        break
+                    if "Insufficient memory" in line:
+                        self._memout = True
                         break
                     if "Reachability set construction" in line:
                         self._gentime = float(line.split()[4])
@@ -46,6 +50,8 @@ class mystats:
     def genTime(self):
         if self._timedout:
             return "TO"
+        if self._memout:
+            return "MO"
         if self._fileerr or (None==self._gentime):
             return "--"
         return f"{self._gentime:.2f}"
@@ -53,6 +59,8 @@ class mystats:
 
     def peakNodes(self):
         if self._timedout:
+            return "TO"
+        if self._memout:
             return "TO"
         if self._fileerr or (None==self._peakmdd):
             return "--"
@@ -62,6 +70,8 @@ class mystats:
     def finalNodes(self):
         if self._timedout:
             return "timeout"
+        if self._memout:
+            return "TO"
         if self._fileerr:
             return "--"
         return f"{self._finalmdd:,}"

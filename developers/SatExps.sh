@@ -1,6 +1,6 @@
 #!/bin/bash
 
-declare -r TIMEOUT=3600
+declare -r TIMEOUT=9999
 declare -r TIMECHK=1
 
 models=(
@@ -20,8 +20,10 @@ models=(
     'swaps -reach -number 16'
     'swaps -reach -number 17'
     'swaps -reach -number 18'
+    'tiles -reach -pos 3x3'
     'tiles -reach -pos 3x4'
     'tiles -reach -pos 4x4'
+    'tiles -reach -tile 3x3'
     'tiles -reach -tile 3x4'
     'tiles -reach -tile 4x4'
     'rubik -reach -piece -2'
@@ -44,8 +46,12 @@ models=(
     'swaps -evdist -number 18'
     'tiles -evdist -pos 3x3'
     'tiles -evdist -pos 3x4'
+    'tiles -evdist -pos 4x4'
     'tiles -evdist -tile 3x3'
     'tiles -evdist -tile 3x4'
+    'tiles -evdist -tile 4x4'
+    'rubik -evdist -piece -2'
+    'rubik -evdist -piece -3'
 )
 
 #
