@@ -1,7 +1,7 @@
 #!/bin/bash
 
-declare -r TIMEOUT=9999
-declare -r TIMECHK=1
+declare -r TIMEOUT=9990
+declare -r TIMECHK=10
 
 models=(
     'hanoi -reach 1000'
