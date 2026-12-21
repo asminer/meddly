@@ -721,6 +721,9 @@ void MEDDLY::mdd_reader::readAfterForest(input &s, output* prog)
         for (unsigned i=0; i<num_ptrs; i++) {
             dd_edge E(For);
             E.read(s, map);
+#ifdef DEBUG_THE_BUG
+            std::cerr << "got root pointer " << E.getNode() << "\n";
+#endif
             roots.push_back(E);
         }
 
