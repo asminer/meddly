@@ -249,6 +249,7 @@ class cnstr_model {
         // how to solve constraints
         char howsolve;
             // 'a': accumulate in depend order
+            // 'd': dry run (don't solve at all)
             // 'f': fold (accumulate in pairs)
             // 'r': accumulate in reverse depend order
             // '<': smallest size (#nodes) first

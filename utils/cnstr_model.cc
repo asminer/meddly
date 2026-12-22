@@ -24,12 +24,12 @@
 inline void show_comparison(MEDDLY::output &out, cnstr_model::comparison cmp)
 {
     switch (cmp) {
-        case cnstr_model::comparison::EQ:   return out.put("==");
-        case cnstr_model::comparison::NE:   return out.put("!=");
-        case cnstr_model::comparison::LT:   return out.put("< ");
-        case cnstr_model::comparison::LE:   return out.put("<=");
-        case cnstr_model::comparison::GT:   return out.put("> ");
-        case cnstr_model::comparison::GE:   return out.put(">=");
+        case cnstr_model::comparison::EQ:   return out.put(" == ");
+        case cnstr_model::comparison::NE:   return out.put(" != ");
+        case cnstr_model::comparison::LT:   return out.put(" < ");
+        case cnstr_model::comparison::LE:   return out.put(" <= ");
+        case cnstr_model::comparison::GT:   return out.put(" > ");
+        case cnstr_model::comparison::GE:   return out.put(" >= ");
     }
 }
 
@@ -251,6 +251,11 @@ bool cnstr_model::process_arg(unsigned &i, const char** argv)
         i++;
         return true;
     }
+    if (0==strcmp(argv[i], "-dry")) {
+        set_solve_method('d');
+        i++;
+        return true;
+    }
     if (0==strcmp(argv[i], "-fold")) {
         set_solve_method('f');
         i++;
@@ -333,6 +338,7 @@ void cnstr_model::show_usage(std::ostream &out, const char* arg0)
 
     show_section(out, "SOLUTION METHODS");
     show_switch(out, "-acc", "Accumulate constraints in order of level dependencies", 'a' == howsolve);
+    show_switch(out, "-dry", "Dry run: don't accumulate constraints at all", 'd' == howsolve);
     show_switch(out, "-fold", "Fold constraints together in pairs", 'f' == howsolve);
     show_switch(out, "-revacc", "Accumulate constraints in reverse order of level dependencies", 'r' == howsolve);
     show_switch(out, "-small", "Add smallest constraint (in #nodes) first", '<' == howsolve);
@@ -365,6 +371,18 @@ void cnstr_model::show_usage(std::ostream &out, const char* arg0)
 
 void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
 {
+    if ('d' == howsolve) {
+        out << "Dry run. The model has the following constraints:\n";
+        for (unsigned i=0; i<constraints.size(); i++) {
+            out.put('#');
+            out.put(i, 4);
+            out.put(": ");
+            constraints[i]->show(out);
+            out.put('\n');
+        }
+        return;
+    }
+
     out << "find_solutions: not implemented yet\n";
 }
 

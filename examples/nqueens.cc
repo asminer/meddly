@@ -46,7 +46,7 @@ class nqueens : public cnstr_model {
         virtual bool build_model(MEDDLY::output &out);
 
     private:
-        int N;
+        unsigned N;
 };
 
 // ******************************************************************
@@ -55,7 +55,8 @@ class nqueens : public cnstr_model {
 
 nqueens::nqueens()
 {
-    N = -1;
+    N = 0;
+    set_garbage('m');
 }
 
 // ******************************************************************
@@ -67,8 +68,12 @@ bool nqueens::process_arg(unsigned &i, const char** argv)
     if ('-' == argv[i][0])  return false;
 
     // assume this is the size
-    N = atoi(argv[i]);
+    int n = atoi(argv[i]);
     i++;
+    if (n<=0) {
+        return false;
+    }
+    N = unsigned(n);
     return true;
 }
 
@@ -92,7 +97,7 @@ void nqueens::show_usage(std::ostream &out, const char* arg0)
 
 bool nqueens::build_model(MEDDLY::output &out)
 {
-    if (N<0) {
+    if (N<1) {
         std::cerr << "Missing or bad size.\n";
         return false;
     }
@@ -104,38 +109,26 @@ bool nqueens::build_model(MEDDLY::output &out)
     // Initialize domain
     //
     int* sizes = new int[N+1];
-    for (int i=0; i<N; i++) {
+    for (unsigned i=0; i<N; i++) {
         sizes[i] = N;
     }
-    set_domain(MEDDLY::domain::createBottomUp(sizes, unsigned(N)));
+    set_domain(MEDDLY::domain::createBottomUp(sizes, N));
     delete[] sizes;
 
-    /*
-
     //
-    // Make the events
+    // Add constraints
     //
-    add_event(new simple_event("Tin1",    "X-+.............."));
-    add_event(new simple_event("Tr1",     "X.-+............."));
-    add_event(new simple_event("Tb1",     "X.+-............."));
-    add_event(new simple_event("Tg1",     "X.-.+............"));
-    add_event(new simple_event("Tr2",     "X.....-+........."));
-    add_event(new simple_event("Tb2",     "X.....+-........."));
-    add_event(new simple_event("Tg2",     "X.....-.+........"));
-    add_event(new simple_event("Ts1_23",  "X+..--+..-+......"));
-    add_event(new simple_event("Tr3",     "X.........-+....."));
-    add_event(new simple_event("Tb3",     "X.........+-....."));
-    add_event(new simple_event("Tg3",     "X.........-.+...."));
-    add_event(new simple_event("Ts23_4",  "X....+..-+..--+.."));
-    add_event(new simple_event("Tr4",     "X.............-+."));
-    add_event(new simple_event("Tb4",     "X.............+-."));
-    add_event(new simple_event("Tout4",   "X............+..-"));
-    add_event(new simple_event("Tg4",     "X.............-.+"));
+    for (unsigned i=2; i<=N; i++) {
+        // row i constraints wrt all previous rows
+        for (unsigned j=1; j<i; j++) {
+            add_constraint(new compare_two_vars(N, i, comparison::NE, j, 0));
+            const int d = i-j;
+            add_constraint(new compare_two_vars(N, i, comparison::NE, j, d));
+            add_constraint(new compare_two_vars(N, i, comparison::NE, j, -d));
+        }
+    } // for i
 
     return true;
-    */
-
-    return false;
 }
 
 
