@@ -17,6 +17,7 @@
 */
 
 #include "utils/help.h"
+#include <cstring>
 
 // ******************************************************************
 
@@ -31,6 +32,7 @@ inline int term_width()
 
 // ******************************************************************
 
+/*
 inline const char* basename(const char* path)
 {
     const char* b = path;
@@ -39,6 +41,7 @@ inline const char* basename(const char* path)
     }
     return b;
 }
+*/
 
 // ******************************************************************
 
