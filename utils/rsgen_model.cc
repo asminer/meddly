@@ -869,6 +869,7 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
     switch (gen_method) {
         case 't':
             out << " using traditional algorithm (no frontier)\n";
+            out.flush();
             if (check_dir) {
                 trad_with_checkpoints(nsf, init_state, reachable);
             } else {
@@ -883,6 +884,7 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
                 throw "Cannot use traditional with frontier for distance";
             }
             out   << " using traditional algorithm (with frontier)\n";
+            out.flush();
             rsgen = build(REACHABLE_TRAD_FS(forwd), Fset, Fmxd, Fset);
             if (verb) rsgen->setProgressNotifier(my_progress);
             rsgen->compute(init_state, nsf, reachable);
@@ -890,6 +892,7 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
 
         case 'd':
             out << " using default saturation\n";
+            out.flush();
             apply(REACHABLE_SATUR(forwd), init_state, nsf, reachable);
             break;
 
@@ -897,6 +900,7 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
         case '2':
         case '3':
             out << " using saturation v" << gen_method << "\n";
+            out.flush();
             apply(REACHABLE_SATUR(forwd, gen_method - '0'),
                     init_state, nsf, reachable);
             break;
@@ -905,6 +909,7 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
         case 'x':
             out << " using explicit generation\n";
             out << "    using batch size " << expl_batch << "\n";
+            out.flush();
             gen_explicit(init_state, reachable);
             break;
 

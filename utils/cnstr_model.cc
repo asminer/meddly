@@ -71,15 +71,39 @@ bool cnstr_model::constraint::deps_less_than(const constraint* C) const
     for (unsigned i=depends.size(); i; ) {
         --i;
         if (depends[i]) {
-            if (C->depends[i]) continue;
-            return false;
-        }
-        if (C->depends[i]) {
-            return true;
+            if (!C->depends[i]) {
+                return false;
+            }
+        } else {
+            if (C->depends[i]) {
+                return true;
+            }
         }
     }
     // equal
     return false;
+}
+
+// ******************************************************************
+
+bool cnstr_model::constraint::deps_equal(const constraint* C) const
+{
+    if (!C) return true;
+    MEDDLY_DCASSERT(depends.size() == C->depends.size());
+    for (unsigned i=depends.size(); i; ) {
+        --i;
+        if (depends[i]) {
+            if (!C->depends[i]) {
+                return false;
+            }
+        } else {
+            if (C->depends[i]) {
+                return false;
+            }
+        }
+    }
+    // equal
+    return true;
 }
 
 // ******************************************************************
@@ -198,7 +222,7 @@ cnstr_model::cnstr_model()
 #else
     approx = true;
 #endif
-    verb = 0;
+    verb = 1;
     file_set = nullptr;
 }
 
@@ -344,7 +368,7 @@ void cnstr_model::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "-small", "Add smallest constraint (in #nodes) first", '<' == howsolve);
     show_switch(out, "-large", "Add largeest constraint (in #nodes) first", '>' == howsolve);
     out << "\n";
-    show_switch(out, "-vL", "Set verbosity level. Range is 0 (super quiet, default) to 9 (super noisy)");
+    show_switch(out, "-vL", "Set verbosity level. Range is 0 (super quiet) to 9 (super noisy). The default is 1");
 
     show_section(out, "GARBAGE COLLECTION");
     show_switch(out, "-ms", "mark and sweep", 'm' == garbage);
@@ -371,8 +395,28 @@ void cnstr_model::show_usage(std::ostream &out, const char* arg0)
 
 void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
 {
-    if ('d' == howsolve) {
-        out << "Dry run. The model has the following constraints:\n";
+    using namespace MEDDLY;
+    timer watch;
+    if (verb>0) {
+        out << "Sorting constraints.\n";
+        out.flush();
+    }
+    for (unsigned i=0; i+1<constraints.size(); i++) {
+        unsigned min=i;
+        for (unsigned j=i+1; j<constraints.size(); j++) {
+            if (constraints[j]->deps_less_than( constraints[min] )) {
+                min = j;
+            }
+        }
+        if (min != i) {
+            constraint* t = constraints[i];
+            constraints[i] = constraints[min];
+            constraints[min] = t;
+        }
+    } // for i
+
+    if (verb>5) {
+        out << "The model has the following constraints:\n";
         for (unsigned i=0; i<constraints.size(); i++) {
             out.put('#');
             out.put(i, 4);
@@ -380,16 +424,121 @@ void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
             constraints[i]->show(out);
             out.put('\n');
         }
+    }
+    if ('d' == howsolve) {
+        out << "Dry run; quitting.\n";
         return;
     }
 
-    out << "find_solutions: not implemented yet\n";
+    //
+    // Policies. Might change from command line switches.
+    //
+    if (verb>0) out << "Building forests\n";
+    policies pmdd(false);
+
+    switch (garbage) {
+        case 'm':
+            if (verb>0) out << "    Using mark and sweep\n";
+            pmdd.useReferenceCounts = false;
+            break;
+
+        case 'p':
+            if (verb>0) out << "    Using pessimistic node deletion\n";
+            pmdd.useReferenceCounts = true;
+            pmdd.setPessimistic();
+            break;
+
+        default:
+            if (verb>0) out << "    Using optimistic node deletion\n";
+            pmdd.useReferenceCounts = true;
+            pmdd.setOptimistic();
+            break;
+    }
+
+    //
+    // build forest
+    //
+    Fset =  forest::create(D, SET, range_type::BOOLEAN,
+                edge_labeling::MULTI_TERMINAL, pmdd
+            );
+
+    //
+    // start array of edges
+    //
+    std::vector <dd_edge*> A;
+    if (verb>0) out << "Building individual constraints\n";
+    watch.note_time();
+    for (unsigned i=0; i<constraints.size(); i++) {
+        dd_edge* c = new dd_edge(Fset);
+        constraints[i]->build_edge(*c);
+        A.push_back(c);
+    }
+    watch.note_time();
+    if (verb>1) {
+        out << "    Individual constraints: " << watch.get_last_seconds()
+            << " seconds\n";
+        out.flush();
+    }
+
+    //
+    // Solve
+    //
+    watch.note_time();
+    out << "Intersecting constraints";
+    switch (howsolve) {
+        case 'a':
+            out << " using forward accumulation\n";
+            out.flush();
+            accumulate(true, A);
+            break;
+
+        case 'r':
+            out << " using backward accumulation\n";
+            out.flush();
+            accumulate(false, A);
+            break;
+
+        case 'f':
+            out << " using pairwise folding\n";
+            out.flush();
+            fold(A);
+            break;
+
+        default:
+            throw "internal: unknown howsolve";
+    }
+    watch.note_time();
+    if (verb>1) {
+        out << "    Intersections took " << watch.get_last_seconds()
+            << " seconds\n"
+            << "    Solution set uses "
+            << A[0]->getNodeCount() << " nodes\n";
+        out.flush();
+    }
+
+    //
+    // Show cardinality
+    //
+    show_cardinality(out, *(A[0]), verb>1);
+
+    //
+    // Show solutions
+    //
+    // tbd
+
+    //
+    // Show stats
+    //
+    if (mddstats) {
+        printStats(out, Fset);
+    }
 }
 
 // ******************************************************************
 
 void cnstr_model::destroy_model()
 {
+    if (Fset) MEDDLY::forest::destroy(Fset);
 }
 
 // ******************************************************************
@@ -503,5 +652,34 @@ void cnstr_model::printStats(MEDDLY::output &out, const MEDDLY::forest* F)
         out << "\n";
         out.flush();
     }
+}
+
+// ******************************************************************
+// private methods
+// ******************************************************************
+
+void cnstr_model::accumulate(bool fwd, std::vector <MEDDLY::dd_edge*> &A) const
+{
+    using namespace MEDDLY;
+    if (fwd) {
+        for (unsigned i=1; i<A.size(); i++) {
+            apply(INTERSECTION, *A[0], *A[i], *A[0]);
+            delete A[i];
+            A[i] = nullptr;
+        }
+    } else {
+        for (unsigned i=A.size(); i>1; ) {
+            --i;
+            apply(INTERSECTION, *A[i-1], *A[i], *A[i-1]);
+            delete A[i];
+            A[i] = nullptr;
+        }
+    }
+}
+
+// ******************************************************************
+
+void cnstr_model::fold(std::vector <MEDDLY::dd_edge*> &A) const
+{
 }
 

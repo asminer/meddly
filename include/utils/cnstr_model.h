@@ -71,6 +71,12 @@ class cnstr_model {
                  */
                 bool deps_less_than(const constraint* C) const;
 
+                /**
+                    Return true if this == C,
+                    using dependencies to determine the order.
+                */
+                bool deps_equal(const constraint* C) const;
+
                 inline void add_dependency(unsigned k) {
                     MEDDLY_DCASSERT(k>0);
                     depends[k-1] = true;
@@ -237,6 +243,9 @@ class cnstr_model {
             return approx;
         }
 
+    private:
+        void accumulate(bool fwd, std::vector <MEDDLY::dd_edge*> &A) const;
+        void fold(std::vector <MEDDLY::dd_edge*> &A) const;
 
     private:
         std::vector <constraint*> constraints;    // model constraints
