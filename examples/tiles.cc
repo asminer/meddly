@@ -261,6 +261,8 @@ bool tilemodel::process_arg(unsigned &i, const char** argv)
 
 void tilemodel::show_usage(std::ostream &out, const char* arg0)
 {
+    using namespace HELP;
+
     show_synopsis(out, arg0, "[options] RxC");
 
     show_description(out, "MODEL DESCRIPTION", "Sliding tile puzzle. We have a RxC grid of numbered tiles with one empty space, and we can slide tiles into the empty space. Initially, the tiles are in order, and the empty slot is at the bottom right corner. For a 3x4 grid:");

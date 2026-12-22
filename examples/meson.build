@@ -106,7 +106,7 @@ executable(
 executable(
     'nqueens',
     'nqueens.cc',
-    dependencies: [ gmp_dep, meddly_dep]
+    dependencies: [ gmp_dep, meddly_dep, cnstr_model_dep ]
 )
 
 ######################################################################

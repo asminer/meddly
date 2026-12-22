@@ -1504,6 +1504,8 @@ bool rubik::process_arg(unsigned &i, const char** argv)
 
 void rubik::show_usage(std::ostream &out, const char* arg0)
 {
+    using namespace HELP;
+
     show_synopsis(out, arg0, "[options]");
 
     show_description(out, "MODEL DESCRIPTION", "Model of Rubik's cube. Default is the 3x3x3 cube. There are options to limit moves, limit the cube state, and set the type of encoding used.");

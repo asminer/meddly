@@ -668,6 +668,8 @@ bool rsgen_model::process_arg(unsigned &i, const char** argv)
 
 void rsgen_model::show_usage(std::ostream &out, const char* arg0)
 {
+    using namespace HELP;
+
     show_synopsis(out, arg0, "[options]");
 
     if (allow_generation_types) {
@@ -999,99 +1001,6 @@ void rsgen_model::destroy_model()
 // *                                                                *
 // *                 rsgen_model  protected methods                 *
 // *                                                                *
-// ******************************************************************
-
-void rsgen_model::show_section(std::ostream &out, const char* sec) const
-{
-    out << "\n";
-    out << sec << "\n";
-    out << "\n";
-}
-
-// ******************************************************************
-
-void rsgen_model::show_synopsis(std::ostream &out, const char* arg0,
-        const char* usage) const
-{
-    if (arg0) {
-        show_section(out, "SYNOPSIS");
-        out << "    " << basename(arg0) << " " << usage << "\n";
-    }
-}
-
-// ******************************************************************
-
-void rsgen_model::show_description(std::ostream &out, const char* sec,
-        const char* para) const
-{
-    show_section(out, sec);
-    char word[40];  // overkill
-    int c = 0;
-    for (;;) {
-        para = copy_next_word(para, word, 40);
-        if (!para) break;
-        unsigned lw = strlen(word);
-        if (c + lw + 1 > 75) {
-            out << "\n";
-            c = 0;
-        }
-        if (0==c) {
-            out << "    " << word;
-            c = 4 + lw;
-        } else {
-            out << " " << word;
-            c += lw + 1;
-        }
-    }
-    if (c) out << "\n";
-}
-
-// ******************************************************************
-
-void rsgen_model::show_switch(std::ostream &out, const char* sw,
-        const char* para, bool def) const
-{
-    if (sw) {
-        char swbuf[11];
-        for (unsigned i=0; i<10; i++) {
-            if (*sw) {
-                swbuf[i] = *sw;
-                ++sw;
-            } else {
-                swbuf[i] = ' ';
-            }
-        }
-        swbuf[10] = 0;
-        out << "    " << swbuf << " : ";
-    } else {
-        out << "                 ";
-    }
-    char word[40];
-    int c = 0;
-    const char* lastword = def ? "(default)" : nullptr;
-    for (;;) {
-        if (!para) break;
-        para = copy_next_word(para, word, 40);
-        if (!para) {
-            if (!lastword) break;
-            strncpy(word, lastword, 40);
-        }
-        unsigned lw = strlen(word);
-        if (c + lw + 1 > 58) {
-            out << "\n                 ";
-            c = 0;
-        }
-        if (0==c) {
-            out << word;
-            c = lw;
-        } else {
-            out << " " << word;
-            c += lw + 1;
-        }
-    }
-    out << ".\n";
-}
-
 // ******************************************************************
 
 void rsgen_model::gen_explicit(const MEDDLY::dd_edge &init,

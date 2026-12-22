@@ -302,6 +302,8 @@ bool swapmodel::process_arg(unsigned &i, const char** argv)
 
 void swapmodel::show_usage(std::ostream &out, const char* arg0)
 {
+    using namespace HELP;
+
     show_synopsis(out, arg0, "[options] N");
 
     show_description(out, "MODEL DESCRIPTION", "An array of N unique integers, with operations to swap adjacent integers. Initially, the integers are in order.");

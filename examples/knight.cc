@@ -139,6 +139,8 @@ bool knight_tour::process_arg(unsigned &i, const char** argv)
 
 void knight_tour::show_usage(std::ostream &out, const char* arg0)
 {
+    using namespace HELP;
+
     show_synopsis(out, arg0, "[options] RxC");
 
     show_description(out, "MODEL DESCRIPTION", "Knight's tour model. We start with a knight in one corner of the chess board. We can use the standard knight moves in chess except we remember if a square has been visited before or not (with slight exception for the starting position). If reachable states are generated, we show the cardinality, and indicate if a complete tour is possible. If distances are generated, we can construct a tour if one is possible.");

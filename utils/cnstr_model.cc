@@ -326,6 +326,8 @@ bool cnstr_model::process_arg(unsigned &i, const char** argv)
 
 void cnstr_model::show_usage(std::ostream &out, const char* arg0)
 {
+    using namespace HELP;
+
     show_synopsis(out, arg0, "[options]");
 
     show_section(out, "SOLUTION METHODS");
@@ -356,6 +358,12 @@ void cnstr_model::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "-exact", "exact cardinalities", !approx);
 #endif
     out << "\n";
+}
+
+// ******************************************************************
+
+void cnstr_model::destroy_model()
+{
 }
 
 // ******************************************************************

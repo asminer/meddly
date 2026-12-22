@@ -28,6 +28,167 @@
     the column position (from 1 to N) for the queen in row i.
 */
 
+// #define NEW_NQUEENS
+
+#ifdef NEW_NQUEENS
+
+#include <iostream>
+#include "meddly/meddly.h"
+#include "utils/cnstr_model.h"
+
+class nqueens : public cnstr_model {
+    public:
+        nqueens();
+
+        virtual bool process_arg(unsigned &i, const char** argv);
+        virtual void show_usage(std::ostream &out, const char* arg0);
+
+        virtual bool build_model(MEDDLY::output &out);
+
+    private:
+        int N;
+};
+
+// ******************************************************************
+// *                        nqueens  methods                        *
+// ******************************************************************
+
+nqueens::nqueens()
+{
+    N = -1;
+}
+
+// ******************************************************************
+
+bool nqueens::process_arg(unsigned &i, const char** argv)
+{
+    if (cnstr_model::process_arg(i, argv)) return true;
+
+    if ('-' == argv[i][0])  return false;
+
+    // assume this is the size
+    N = atoi(argv[i]);
+    i++;
+    return true;
+}
+
+// ******************************************************************
+
+void nqueens::show_usage(std::ostream &out, const char* arg0)
+{
+    show_synopsis(out, arg0, "[options] N");
+
+    show_description(out, "MODEL DESCRIPTION", "Find ways to place N queens onto an NxN chessboard, so that no queen attacks any other queen.");
+
+    show_section(out, "SIZE PARAMETERS");
+    show_switch(out, "N", "board size and number of queens");
+
+    cnstr_model::show_usage(out);
+}
+
+// ******************************************************************
+
+bool nqueens::build_model(MEDDLY::output &out)
+{
+    if (N<0) {
+        std::cerr << "Missing or bad size.\n";
+        return false;
+    }
+    out << "Initializing constraints for placing " << N << " queens"
+        << "onto an " << N << "x" << N << " chessboard.\n";
+    out.flush();
+
+    //
+    // Initialize domain
+    //
+    int* sizes = new int[N+1];
+    for (int i=0; i<N; i++) {
+        sizes[i] = N;
+    }
+    set_domain(MEDDLY::domain::createBottomUp(sizes, unsigned(N)));
+    delete[] sizes;
+
+    /*
+
+    //
+    // Make the events
+    //
+    add_event(new simple_event("Tin1",    "X-+.............."));
+    add_event(new simple_event("Tr1",     "X.-+............."));
+    add_event(new simple_event("Tb1",     "X.+-............."));
+    add_event(new simple_event("Tg1",     "X.-.+............"));
+    add_event(new simple_event("Tr2",     "X.....-+........."));
+    add_event(new simple_event("Tb2",     "X.....+-........."));
+    add_event(new simple_event("Tg2",     "X.....-.+........"));
+    add_event(new simple_event("Ts1_23",  "X+..--+..-+......"));
+    add_event(new simple_event("Tr3",     "X.........-+....."));
+    add_event(new simple_event("Tb3",     "X.........+-....."));
+    add_event(new simple_event("Tg3",     "X.........-.+...."));
+    add_event(new simple_event("Ts23_4",  "X....+..-+..--+.."));
+    add_event(new simple_event("Tr4",     "X.............-+."));
+    add_event(new simple_event("Tb4",     "X.............+-."));
+    add_event(new simple_event("Tout4",   "X............+..-"));
+    add_event(new simple_event("Tg4",     "X.............-.+"));
+
+    return true;
+    */
+
+    return false;
+}
+
+
+// ******************************************************************
+// *                          main program                          *
+// ******************************************************************
+
+int main(int argc, const char** argv)
+{
+    nqueens Q;
+
+    unsigned nArgs = (unsigned)argc;
+    unsigned i=1;
+
+    if (1 == argc) {
+        Q.show_usage(std::cerr, argv[0]);
+        return 1;
+    }
+
+    while (i < nArgs) {
+        if (!Q.process_arg(i, argv)) {
+            Q.show_usage(std::cerr, argv[0]);
+            return 1;
+        }
+    }
+
+    try {
+        MEDDLY::initialize();
+        MEDDLY::ostream_output out(std::cout);
+
+        if (!Q.build_model(out)) {
+            Q.show_usage(std::cerr, argv[0]);
+            return 1;
+        }
+        Q.find_solutions(out, true);
+
+        MEDDLY::cleanup();
+        return 0;
+    }
+    catch (MEDDLY::error e) {
+        std::cerr   << "\nCaught meddly error '" << e.getName()
+                    << "'\n    thrown in " << e.getFile()
+                    << " line " << e.getLine() << "\n";
+        return 1;
+    }
+    catch (const char* e) {
+        std::cerr   << "\nCaught our own error: " << e << "\n";
+        return 2;
+    }
+    std::cerr << "\nSome other error?\n";
+    return 4;
+}
+
+#else // not NEW_NQUEENS
+
 #include <cstdio>
 #include <cassert>
 
@@ -449,3 +610,7 @@ int main(int argc, const char** argv)
     fprintf(stderr, "\nSome other error?\n");
     return 4;
 }
+
+#endif // if NEW_NQUEENS else
+
+
