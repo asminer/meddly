@@ -23,25 +23,27 @@
 
 #include <sys/ioctl.h>
 
-inline int term_width()
-{
-    struct winsize ws;
-    ioctl(0, TIOCGWINSZ, &ws);
-    return ws.ws_col;
-}
+namespace HELP {
+    inline int term_width()
+    {
+        struct winsize ws;
+        ioctl(0, TIOCGWINSZ, &ws);
+        return ws.ws_col;
+    }
+};
 
 // ******************************************************************
 
-/*
-inline const char* basename(const char* path)
-{
-    const char* b = path;
-    for (; *path; path++) {
-        if ('/' == *path) b = path+1;
+namespace HELP {
+    inline const char* basename(const char* path)
+    {
+        const char* b = path;
+        for (; *path; path++) {
+            if ('/' == *path) b = path+1;
+        }
+        return b;
     }
-    return b;
 }
-*/
 
 // ******************************************************************
 
