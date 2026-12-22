@@ -704,7 +704,7 @@ void rsgen_model::show_usage(std::ostream &out, const char* arg0)
         show_switch(out, "-wr file", "write the transition relation to file");
         show_switch(out, "-ws file", "write the generated set to file");
         out << "\n";
-        show_switch(out, nullptr, "Output filenames ending in .gz or .xz will be compressed.");
+        show_switch(out, nullptr, "Output filenames ending in .gz or .xz will be compressed");
     }
 #ifdef HAVE_LIBGMP
     show_section(out, "CARDINALITY");
