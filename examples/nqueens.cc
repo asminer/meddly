@@ -45,6 +45,10 @@ class nqueens : public cnstr_model {
 
         virtual bool build_model(MEDDLY::output &out);
 
+    protected:
+        virtual void show_solution(MEDDLY::output &out,
+                const MEDDLY::minterm &s) const;
+
     private:
         unsigned N;
 };
@@ -131,6 +135,33 @@ bool nqueens::build_model(MEDDLY::output &out)
     return true;
 }
 
+// ******************************************************************
+
+void nqueens::show_solution(MEDDLY::output &out, const MEDDLY::minterm &s)
+    const
+{
+    out << "\n";
+    for (unsigned i=0; i<N; i++) {
+        if (i) {
+            out.put('\t');
+            for (unsigned j=0; j<N; j++) {
+                if (j) out.put('+');
+                out.put("---");
+            }
+            out.put('\n');
+        }
+        out.put('\t');
+        for (unsigned j=0; j<N; j++) {
+            if (j) out.put('|');
+            if (j == s.getVar(i+1)) {
+                out.put(" Q ");
+            } else {
+                out.put(" . ");
+            }
+        }
+        out.put('\n');
+    }
+}
 
 // ******************************************************************
 // *                          main program                          *

@@ -524,7 +524,18 @@ void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
     //
     // Show solutions
     //
-    // tbd
+    if ('0' != displaysols && A[0]->getNode() != 0) {
+        long c = 0;
+        for (dd_edge::iterator I = A[0]->begin(); I; ++I) {
+            ++c;
+            out << "Solution ";
+            out.put(c, 6);
+            out << ": ";
+            show_solution(out, *I);
+            out << "\n";
+            if ('1' == displaysols) break;
+        } // for I
+    }
 
     //
     // Show stats
