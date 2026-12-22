@@ -20,6 +20,17 @@
 
 // ******************************************************************
 
+#include <sys/ioctl.h>
+
+inline int term_width()
+{
+    struct winsize ws;
+    ioctl(0, TIOCGWINSZ, &ws);
+    return ws.ws_col;
+}
+
+// ******************************************************************
+
 inline const char* basename(const char* path)
 {
     const char* b = path;
@@ -85,11 +96,12 @@ void HELP::show_description(std::ostream &out, const char* sec,
     show_section(out, sec);
     char word[40];  // overkill
     int c = 0;
+    const unsigned MC = term_width();
     for (;;) {
         para = copy_next_word(para, word, 40);
         if (!para) break;
         unsigned lw = strlen(word);
-        if (c + lw + 1 > 75) {
+        if (c + lw + 6 > MC) {
             out << "\n";
             c = 0;
         }
@@ -127,6 +139,7 @@ void HELP::show_switch(std::ostream &out, const char* sw,
     char word[40];
     int c = 0;
     const char* lastword = def ? "(default)" : nullptr;
+    const unsigned MC = term_width();
     for (;;) {
         if (!para) break;
         para = copy_next_word(para, word, 40);
@@ -135,7 +148,7 @@ void HELP::show_switch(std::ostream &out, const char* sw,
             strncpy(word, lastword, 40);
         }
         unsigned lw = strlen(word);
-        if (c + lw + 1 > 58) {
+        if (c + lw + 23 > MC) {
             out << "\n                 ";
             c = 0;
         }

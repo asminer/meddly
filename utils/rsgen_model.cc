@@ -696,9 +696,9 @@ void rsgen_model::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "-vL", "Set verbosity (0..9) for traditional (default 0)");
 
     show_section(out, "GARBAGE COLLECTION");
-    show_switch(out, "-ms", "mark and sweep");
-    show_switch(out, "-opt", "optimistic reference counts");
-    show_switch(out, "-pess", "pessimistic reference counts");
+    show_switch(out, "-ms", "mark and sweep", 'm' == garbage);
+    show_switch(out, "-opt", "optimistic reference counts", 'o' == garbage);
+    show_switch(out, "-pess", "pessimistic reference counts", 'p' == garbage);
     if (allow_output_files) {
         show_section(out, "FILE OUTPUT");
         show_switch(out, "-wr file", "write the transition relation to file");

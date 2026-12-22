@@ -17,6 +17,7 @@
 */
 
 #include "utils/cnstr_model.h"
+#include "utils/timer.h"
 
 // ******************************************************************
 
@@ -331,26 +332,26 @@ void cnstr_model::show_usage(std::ostream &out, const char* arg0)
     show_synopsis(out, arg0, "[options]");
 
     show_section(out, "SOLUTION METHODS");
-    show_switch(out, "-acc", "Accumulate constraints in order of level dependencies");
-    show_switch(out, "-fold", "Fold constraints together in pairs");
-    show_switch(out, "-revacc", "Accumulate constraints in reverse order of level dependencies");
-    show_switch(out, "-small", "Add smallest constraint (in #nodes) first");
-    show_switch(out, "-large", "Add largeest constraint (in #nodes) first");
+    show_switch(out, "-acc", "Accumulate constraints in order of level dependencies", 'a' == howsolve);
+    show_switch(out, "-fold", "Fold constraints together in pairs", 'f' == howsolve);
+    show_switch(out, "-revacc", "Accumulate constraints in reverse order of level dependencies", 'r' == howsolve);
+    show_switch(out, "-small", "Add smallest constraint (in #nodes) first", '<' == howsolve);
+    show_switch(out, "-large", "Add largeest constraint (in #nodes) first", '>' == howsolve);
     out << "\n";
     show_switch(out, "-vL", "Set verbosity level. Range is 0 (super quiet, default) to 9 (super noisy)");
 
     show_section(out, "GARBAGE COLLECTION");
-    show_switch(out, "-ms", "mark and sweep");
-    show_switch(out, "-opt", "optimistic reference counts");
-    show_switch(out, "-pess", "pessimistic reference counts");
+    show_switch(out, "-ms", "mark and sweep", 'm' == garbage);
+    show_switch(out, "-opt", "optimistic reference counts", 'o' == garbage);
+    show_switch(out, "-pess", "pessimistic reference counts", 'p' == garbage);
 
     show_section(out, "FILE OUTPUT");
     show_switch(out, "-ws file", "write the generated solution set (MDD) to file. Output filenames ending in .gz or .xz will be compressed");
 
     show_section(out, "DISPLAY SOLUTIONS");
-    show_switch(out, "-zero", "Do not show any solutions");
-    show_switch(out, "-one",  "Show one of the solutions (if one exists)");
-    show_switch(out, "-all",  "Show all solutions");
+    show_switch(out, "-zero", "Do not show any solutions", '0' == displaysols);
+    show_switch(out, "-one",  "Show one of the solutions (if one exists)", '1' == displaysols);
+    show_switch(out, "-all",  "Show all solutions", 'a' == displaysols);
 
 #ifdef HAVE_LIBGMP
     show_section(out, "CARDINALITY");
@@ -362,9 +363,127 @@ void cnstr_model::show_usage(std::ostream &out, const char* arg0)
 
 // ******************************************************************
 
+void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
+{
+    out << "find_solutions: not implemented yet\n";
+}
+
+// ******************************************************************
+
 void cnstr_model::destroy_model()
 {
 }
 
 // ******************************************************************
+// protected methods
+// ******************************************************************
+
+bool cnstr_model::known_cardinality(double &) const
+{
+    return false;
+}
+
+// ******************************************************************
+
+#ifdef HAVE_LIBGMP
+
+bool cnstr_model::known_cardinality(mpz_t) const
+{
+    return false;
+}
+
+#endif
+
+// ******************************************************************
+
+void cnstr_model::show_cardinality(MEDDLY::output &out,
+        const MEDDLY::dd_edge &e, bool with_timing)
+{
+    using namespace MEDDLY;
+    timer watch;
+    if (approx) {
+        double card = 0;
+
+        watch.note_time();
+        apply(CARDINALITY, e, card);
+        watch.note_time();
+
+        out   << "Approximately ";
+        out.put(card, 10, 6);
+        out << " solutions\n";
+
+        if (known_cardinality(card)) {
+            out   << "(Expecting    ";
+            out.put(card, 10, 6);
+            out << " solutions)\n";
+        }
+    }
+#ifdef HAVE_LIBGMP
+    else {
+        mpz_t card_mpz;
+        mpz_init(card_mpz);
+        watch.note_time();
+        apply(CARDINALITY, e, card_mpz);
+        watch.note_time();
+
+        out << "Exactly    ";
+        out.put_huge(card_mpz, true);
+        out << " solutions\n";
+
+        if (known_cardinality(card_mpz)) {
+            out << "(Expecting ";
+            out.put_huge(card_mpz, true);
+            out << " solutions)\n";
+        }
+
+        mpz_clear(card_mpz);
+    }
+#endif
+    if (with_timing) {
+        out << "    cardinality operation took "
+            << watch.get_last_seconds() << " seconds\n";
+    }
+    out.flush();
+}
+
+// ******************************************************************
+
+void cnstr_model::show_solution(MEDDLY::output &out, const MEDDLY::minterm &mt)
+    const
+{
+    mt.show(out);
+}
+
+// ******************************************************************
+
+void cnstr_model::printStats(MEDDLY::output &out, const MEDDLY::forest* F)
+{
+    using namespace MEDDLY;
+    if (F) {
+        if (F->isEVPlus()) {
+            out << "EV+";
+        }
+        if (F->isMultiTerminal()) {
+            if (F->isRangeType(range_type::INTEGER)) {
+                out << "MT";
+            }
+        }
+        if (F->isForRelations()) {
+            out << "MxD";
+        } else {
+            out << "MDD";
+        }
+        out << " stats:\n";
+        F->reportStats(out, "\t",
+            HUMAN_READABLE_MEMORY | BASIC_STATS
+            | EXTRA_STATS
+            | STORAGE_STATS
+            // | STORAGE_DETAILED
+            // | HOLE_MANAGER_STATS
+            // | HOLE_MANAGER_DETAILED
+        );
+        out << "\n";
+        out.flush();
+    }
+}
 

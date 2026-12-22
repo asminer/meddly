@@ -28,7 +28,7 @@
     the column position (from 1 to N) for the queen in row i.
 */
 
-// #define NEW_NQUEENS
+#define NEW_NQUEENS
 
 #ifdef NEW_NQUEENS
 
@@ -76,6 +76,8 @@ bool nqueens::process_arg(unsigned &i, const char** argv)
 
 void nqueens::show_usage(std::ostream &out, const char* arg0)
 {
+    using namespace HELP;
+
     show_synopsis(out, arg0, "[options] N");
 
     show_description(out, "MODEL DESCRIPTION", "Find ways to place N queens onto an NxN chessboard, so that no queen attacks any other queen.");

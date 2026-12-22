@@ -208,7 +208,7 @@ class cnstr_model {
                 @param  out     Output stream
                 @param  mt      One of the solutions, as a minterm.
         */
-        virtual void show_solution(std::ostream &out,
+        virtual void show_solution(MEDDLY::output &out,
                 const MEDDLY::minterm &mt) const;
 
         static void printStats(MEDDLY::output &out, const MEDDLY::forest* F);
