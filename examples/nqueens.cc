@@ -61,6 +61,7 @@ class nqueens : public cnstr_model {
         char modtype;
             // 'f': flat comparisons
             // 'g': group by variable pairs
+        bool coluniq;
 };
 
 // ******************************************************************
@@ -71,6 +72,7 @@ nqueens::nqueens()
 {
     N = 0;
     modtype = 'q';
+    coluniq = true;
 
     set_garbage('m');
     set_threshold(200);
@@ -91,6 +93,16 @@ bool nqueens::process_arg(unsigned &i, const char** argv)
     if (0==strcmp("-queen", argv[i])) {
         ++i;
         modtype = 'q';
+        return true;
+    }
+    if (0==strcmp("-coluniq", argv[i])) {
+        ++i;
+        coluniq = true;
+        return true;
+    }
+    if (0==strcmp("-colfill", argv[i])) {
+        ++i;
+        coluniq = false;
         return true;
     }
 
@@ -118,8 +130,12 @@ void nqueens::show_usage(std::ostream &out, const char* arg0)
 
     show_section(out, "MODEL PARAMETERS");
     show_switch(out, "N", "board size and number of queens");
+    out << "\n";
     show_switch(out, "-flat", "Flat model (list of comparisons)", 'f' == modtype);
     show_switch(out, "-queen", "One massive constraint per queen", 'q'==modtype);
+    out << "\n";
+    show_switch(out, "-coluniq", "Enforce uniqueness for columns", coluniq);
+    show_switch(out, "-colfill", "Enforce at least one queen per column", !coluniq);
 
     cnstr_model::show_usage(out);
 }
@@ -136,16 +152,18 @@ bool nqueens::build_model(MEDDLY::output &out)
         << " queens onto an " << N << "x" << N << " chessboard.\n";
     switch (modtype) {
         case 'f':
-            out << "Flat model.\n";
+            out << "Flat model. ";
             break;
 
         case 'q':
-            out << "Constraint per queen model.\n";
+            out << "Constraint per queen model. ";
             break;
 
         default:
             throw "Internal error: unknown modtype";
     }
+    if (coluniq)    out << "No two queens in the same column.\n";
+    else            out << "At least one queen per column.\n";
     out.flush();
 
     //
@@ -168,7 +186,9 @@ bool nqueens::build_model(MEDDLY::output &out)
         if ('f' == modtype) {
             for (unsigned j=1; j<i; j++) {
                 const int d = i-j;
-                add_constraint(not_equal(i, j, 0));
+                if (coluniq) {
+                    add_constraint(not_equal(i, j, 0));
+                }
                 add_constraint(not_equal(i, j, d));
                 add_constraint(not_equal(i, j, -d));
             }
@@ -177,13 +197,24 @@ bool nqueens::build_model(MEDDLY::output &out)
             and_constraints* queen = new and_constraints(*D);
             for (unsigned j=1; j<i; j++) {
                 const int d = i-j;
-                queen->add_term(not_equal(i, j, 0));
+                if (coluniq) {
+                    queen->add_term(not_equal(i, j, 0));
+                }
                 queen->add_term(not_equal(i, j, d));
                 queen->add_term(not_equal(i, j, -d));
             }
             add_constraint(queen);
         }
     } // for i
+
+    if (!coluniq) {
+        throw "At least one queen per column: not implemented yet";
+        //
+        // Add constraints of the form:
+        //  x1 == c or x2 == c or ... or xN == c
+        // for every column c
+        //
+    }
 
     return true;
 }
