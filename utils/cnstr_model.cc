@@ -198,6 +198,52 @@ void cnstr_model::compare_two_vars::show(MEDDLY::output &out) const
 
 // ******************************************************************
 // *                                                                *
+// *              cnstr_model::and_constraints methods              *
+// *                                                                *
+// ******************************************************************
+
+cnstr_model::and_constraints::and_constraints(const MEDDLY::domain& D)
+    : constraint(D)
+{
+}
+
+// ******************************************************************
+
+void cnstr_model::and_constraints::build_edge(MEDDLY::dd_edge &r)
+{
+    using namespace MEDDLY;
+    forest* mdd = r.getForest();
+    mdd->createConstant(true, r);
+
+    for (unsigned i=0; i<terms.size(); i++) {
+        dd_edge t(mdd);
+        terms[i]->build_edge(t);
+        apply(INTERSECTION, r, t, r);
+    }
+}
+
+// ******************************************************************
+
+void cnstr_model::and_constraints::show(MEDDLY::output &out) const
+{
+    if (terms.size()<1) {
+        out << "true";
+        return;
+    }
+    if (1==terms.size()) {
+        terms[0]->show(out);
+        return;
+    }
+    for (unsigned i=0; i<terms.size(); i++) {
+        if (i) out << " ^ ";
+        out << "(";
+        terms[i]->show(out);
+        out << ")";
+    }
+}
+
+// ******************************************************************
+// *                                                                *
 // *                                                                *
 // *                      cnstr_model  methods                      *
 // *                                                                *

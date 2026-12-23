@@ -80,6 +80,12 @@ class cnstr_model {
                     MEDDLY_DCASSERT(k>0);
                     depends[k-1] = true;
                 }
+                inline void add_dependencies(const constraint* c) {
+                    if (!c) return;
+                    for (unsigned i=0; i<c->depends.size(); i++) {
+                        depends[i] = depends[i] || c->depends[i];
+                    }
+                }
 
         }; // class constraint
     public:
@@ -97,6 +103,10 @@ class cnstr_model {
                 compare_two_vars(const MEDDLY::domain& D, unsigned v1,
                         comparison c, unsigned v2, int d);
 
+                virtual void build_edge(MEDDLY::dd_edge &r);
+                virtual void show(MEDDLY::output &out) const;
+
+            private:
                 inline bool eval(unsigned val1, unsigned val2) const {
                     int i1 = int(val1);
                     int i2 = int(val2);
@@ -109,6 +119,20 @@ class cnstr_model {
                         case comparison::GT:    return i1 >  (i2 + delta);
                         case comparison::GE:    return i1 >= (i2 + delta);
                         default:                throw "bad comparison";
+                    }
+                }
+
+        };
+    public:
+        class and_constraints : public constraint {
+                std::vector <constraint*> terms;
+            public:
+                and_constraints(const MEDDLY::domain& D);
+
+                inline void add_term(constraint* c) {
+                    if (c) {
+                        terms.push_back(c);
+                        add_dependencies(c);
                     }
                 }
 

@@ -49,8 +49,18 @@ class nqueens : public cnstr_model {
         virtual void show_solution(MEDDLY::output &out,
                 const MEDDLY::minterm &s) const;
 
+
+        inline constraint* not_equal(unsigned v1, unsigned v2, int d) const
+        {
+            return new compare_two_vars(*get_domain(),
+                    v1, comparison::NE, v2, d);
+        }
+
     private:
         unsigned N;
+        char modtype;
+            // 'f': flat comparisons
+            // 'g': group by variable pairs
 };
 
 // ******************************************************************
@@ -61,6 +71,7 @@ nqueens::nqueens()
 {
     N = 0;
     set_garbage('m');
+    modtype = 'q';
 }
 
 // ******************************************************************
@@ -68,6 +79,17 @@ nqueens::nqueens()
 bool nqueens::process_arg(unsigned &i, const char** argv)
 {
     if (cnstr_model::process_arg(i, argv)) return true;
+
+    if (0==strcmp("-f", argv[i])) {
+        ++i;
+        modtype = 'f';
+        return true;
+    }
+    if (0==strcmp("-g", argv[i])) {
+        ++i;
+        modtype = 'g';
+        return true;
+    }
 
     if ('-' == argv[i][0])  return false;
 
@@ -91,8 +113,10 @@ void nqueens::show_usage(std::ostream &out, const char* arg0)
 
     show_description(out, "MODEL DESCRIPTION", "Find ways to place N queens onto an NxN chessboard, so that no queen attacks any other queen.");
 
-    show_section(out, "SIZE PARAMETERS");
+    show_section(out, "MODEL PARAMETERS");
     show_switch(out, "N", "board size and number of queens");
+    show_switch(out, "-f", "Flat model (list of comparisons)", 'f' == modtype);
+    show_switch(out, "-q", "One massive constraint per queen", 'q'==modtype);
 
     cnstr_model::show_usage(out);
 }
@@ -107,6 +131,18 @@ bool nqueens::build_model(MEDDLY::output &out)
     }
     out << "Initializing constraints for placing " << N
         << " queens onto an " << N << "x" << N << " chessboard.\n";
+    switch (modtype) {
+        case 'f':
+            out << "Flat model.\n";
+            break;
+
+        case 'q':
+            out << "Constraint per queen model.\n";
+            break;
+
+        default:
+            throw "Internal error: unknown modtype";
+    }
     out.flush();
 
     //
@@ -125,11 +161,24 @@ bool nqueens::build_model(MEDDLY::output &out)
     //
     for (unsigned i=2; i<=N; i++) {
         // row i constraints wrt all previous rows
-        for (unsigned j=1; j<i; j++) {
-            add_constraint(new compare_two_vars(*D, i, comparison::NE, j, 0));
-            const int d = i-j;
-            add_constraint(new compare_two_vars(*D, i, comparison::NE, j, d));
-            add_constraint(new compare_two_vars(*D, i, comparison::NE, j, -d));
+
+        if ('f' == modtype) {
+            for (unsigned j=1; j<i; j++) {
+                const int d = i-j;
+                add_constraint(not_equal(i, j, 0));
+                add_constraint(not_equal(i, j, d));
+                add_constraint(not_equal(i, j, -d));
+            }
+        }
+        if ('q' == modtype) {
+            and_constraints* queen = new and_constraints(*D);
+            for (unsigned j=1; j<i; j++) {
+                const int d = i-j;
+                queen->add_term(not_equal(i, j, 0));
+                queen->add_term(not_equal(i, j, d));
+                queen->add_term(not_equal(i, j, -d));
+            }
+            add_constraint(queen);
         }
     } // for i
 
