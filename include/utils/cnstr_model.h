@@ -276,7 +276,7 @@ class cnstr_model {
             out.flush();
         }
 
-        void accumulate(MEDDLY::output &out, bool fwd,
+        void accumulate(MEDDLY::output &out,
                 std::vector <MEDDLY::dd_edge*> &A) const;
         void fold(MEDDLY::output &out,
                 std::vector <MEDDLY::dd_edge*> &A) const;
@@ -289,14 +289,14 @@ class cnstr_model {
 
     private:    // various command-line switches
 
+        // should we reverse the constraint order
+        bool reverse;
+
         // how to solve constraints
         char howsolve;
             // 'a': accumulate in depend order
             // 'd': dry run (don't solve at all)
             // 'f': fold (accumulate in pairs)
-            // 'r': accumulate in reverse depend order
-            // '<': smallest size (#nodes) first
-            // '>': largest size (#nodes) first
 
         // garbage collection
         char garbage;
@@ -309,6 +309,9 @@ class cnstr_model {
             // '0': none
             // '1': pick one and show it
             // 'a': show all solutions
+
+        // generic threshold; used for various solution algorithms
+        unsigned thresh;
 
         // approximate cardinalities
         bool approx;

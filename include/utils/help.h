@@ -64,6 +64,17 @@ namespace HELP {
     void show_switch(std::ostream &out, const char* sw, const char* desc,
                 bool def=false);
 
+    /**
+        Show a switch that sets a value, and its description
+        (description lines are automatically split).
+        switches should be 10 chars or fewer.
+            @param  out     Output stream
+            @param  sw      Switch name
+            @param  desc    Description
+            @param  def     The current default value for the switch
+    */
+    void show_switch(std::ostream &out, const char* sw, const char* desc,
+                unsigned def);
 
 };
 

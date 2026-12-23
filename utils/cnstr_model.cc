@@ -224,6 +224,7 @@ cnstr_model::cnstr_model()
 #endif
     verb = 1;
     file_set = nullptr;
+    thresh = 333;
 }
 
 // ******************************************************************
@@ -240,16 +241,6 @@ bool cnstr_model::process_arg(unsigned &i, const char** argv)
         return false;
     }
     if ('-' != argv[i][0]) {
-        return false;
-    }
-
-    if ('v' == argv[i][1]) {
-        // verbosity
-        if ((argv[i][2] >= '0') && (argv[i][2] <= '9')) {
-            verb = argv[i][2] - '0';
-            i++;
-            return true;
-        }
         return false;
     }
 
@@ -285,21 +276,37 @@ bool cnstr_model::process_arg(unsigned &i, const char** argv)
         i++;
         return true;
     }
-    if (0==strcmp(argv[i], "-revacc")) {
-        set_solve_method('r');
+
+    //
+    // Solution tweaks
+    //
+
+    if (0==strcmp(argv[i], "-rev")) {
+        reverse = true;
         i++;
         return true;
     }
-    if (0==strcmp(argv[i], "-small")) {
-        set_solve_method('<');
-        i++;
-        return true;
+
+    if ('t' == argv[i][1]) {
+        // threshold size
+        long T = atoi(argv[i]+2);
+        if (T>=0) {
+            ++i;
+            thresh = T;
+            return true;
+        }
     }
-    if (0==strcmp(argv[i], "-large")) {
-        set_solve_method('>');
-        i++;
-        return true;
+
+    if ('v' == argv[i][1]) {
+        // verbosity
+        if ((argv[i][2] >= '0') && (argv[i][2] <= '9')) {
+            verb = argv[i][2] - '0';
+            i++;
+            return true;
+        }
+        return false;
     }
+
 
     //
     // Garbage collection
@@ -364,11 +371,13 @@ void cnstr_model::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "-acc", "Accumulate constraints in order of level dependencies", 'a' == howsolve);
     show_switch(out, "-dry", "Dry run: don't accumulate constraints at all", 'd' == howsolve);
     show_switch(out, "-fold", "Fold constraints together in pairs", 'f' == howsolve);
-    show_switch(out, "-revacc", "Accumulate constraints in reverse order of level dependencies", 'r' == howsolve);
-    show_switch(out, "-small", "Add smallest constraint (in #nodes) first", '<' == howsolve);
-    show_switch(out, "-large", "Add largeest constraint (in #nodes) first", '>' == howsolve);
-    out << "\n";
-    show_switch(out, "-vL", "Set verbosity level. Range is 0 (super quiet) to 9 (super noisy). The default is 1");
+
+    show_section(out, "SOLUTION PARAMETERS");
+
+    show_switch(out, "-rev", "Reverse the constraint order", reverse);
+
+    show_switch(out, "-tT", "Set the accumulate threshold to T. The default threshold is", thresh);
+    show_switch(out, "-vL", "Set verbosity level. Range is 0 (super quiet) to 9 (super noisy). The default verbosity level is", unsigned(verb));
 
     show_section(out, "GARBAGE COLLECTION");
     show_switch(out, "-ms", "mark and sweep", 'm' == garbage);
@@ -414,6 +423,11 @@ void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
             constraints[min] = t;
         }
     } // for i
+
+    if (reverse) {
+        out << "Reversing constraints.\n";
+        std::reverse(constraints.begin(), constraints.end());
+    }
 
     if (verb>5) {
         out << "The model has the following constraints:\n";
@@ -489,13 +503,13 @@ void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
         case 'a':
             out << " using forward accumulation\n";
             out.flush();
-            accumulate(out, true, A);
+            accumulate(out, A);
             break;
 
         case 'r':
             out << " using backward accumulation\n";
             out.flush();
-            accumulate(out, false, A);
+            accumulate(out, A);
             break;
 
         case 'f':
@@ -669,37 +683,48 @@ void cnstr_model::printStats(MEDDLY::output &out, const MEDDLY::forest* F)
 // private methods
 // ******************************************************************
 
-void cnstr_model::accumulate(MEDDLY::output &out, bool fwd,
+void cnstr_model::accumulate(MEDDLY::output &out,
         std::vector <MEDDLY::dd_edge*> &A) const
 {
     using namespace MEDDLY;
     timer w;
-    if (fwd) {
-        for (unsigned i=1; i<A.size(); i++) {
-            start_iter(out, i, 0, i);
+    unsigned c=1;
+    if (thresh) {
+        if (verb>4) out << "    Accumulate until " << thresh << " nodes\n";
+        unsigned base=0;
+        for (unsigned i=1; i<A.size(); ++i) {
+            if (!A[i]) continue;
+            if (A[base]->getNodeCount() > thresh) {
+                base = i;
+                continue;
+            }
+            start_iter(out, c, base, i);
             w.note_time();
 
-            apply(INTERSECTION, *A[0], *A[i], *A[0]);
+            apply(INTERSECTION, *A[base], *A[i], *A[base]);
             delete A[i];
             A[i] = nullptr;
 
             w.note_time();
             done_iter(out, w.get_last_seconds());
-        }
-    } else {
-        for (unsigned i=A.size(); i>1; ) {
-            --i;
-            start_iter(out, A.size()-i, i-1, i);
-            w.note_time();
+            ++c;
+        } // for i
+    } // if there's a threshold
 
-            apply(INTERSECTION, *A[i-1], *A[i], *A[i-1]);
-            delete A[i];
-            A[i] = nullptr;
+    if (verb>4) out << "    Accumulate all constraints\n";
+    for (unsigned i=1; i<A.size(); ++i) {
+        if (!A[i]) continue;
+        start_iter(out, c, 0, i);
+        w.note_time();
 
-            w.note_time();
-            done_iter(out, w.get_last_seconds());
-        }
-    }
+        apply(INTERSECTION, *A[0], *A[i], *A[0]);
+        delete A[i];
+        A[i] = nullptr;
+
+        w.note_time();
+        done_iter(out, w.get_last_seconds());
+        ++c;
+    } // for i
 }
 
 // ******************************************************************

@@ -151,7 +151,7 @@ void nqueens::show_solution(MEDDLY::output &out, const MEDDLY::minterm &s)
             out.put('\n');
         }
         out.put('\t');
-        for (unsigned j=0; j<N; j++) {
+        for (int j=0; j<int(N); j++) {
             if (j) out.put('|');
             if (j == s.getVar(i+1)) {
                 out.put(" Q ");

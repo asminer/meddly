@@ -168,4 +168,50 @@ void HELP::show_switch(std::ostream &out, const char* sw,
     out << ".\n";
 }
 
+// ******************************************************************
+
+void HELP::show_switch(std::ostream &out, const char* sw,
+        const char* para, unsigned def)
+{
+    if (sw) {
+        char swbuf[11];
+        for (unsigned i=0; i<10; i++) {
+            if (*sw) {
+                swbuf[i] = *sw;
+                ++sw;
+            } else {
+                swbuf[i] = ' ';
+            }
+        }
+        swbuf[10] = 0;
+        out << "    " << swbuf << " : ";
+    } else {
+        out << "                 ";
+    }
+    char word[40];
+    int c = 0;
+    const unsigned MC = term_width();
+    for (;;) {
+        if (!para) break;
+        para = copy_next_word(para, word, 40);
+        if (!para) {
+            snprintf(word, 40, "%u", def);
+        }
+        unsigned lw = strlen(word);
+        if (c + lw + 23 > MC) {
+            out << "\n                 ";
+            c = 0;
+        }
+        if (0==c) {
+            out << word;
+            c = lw;
+        } else {
+            out << " " << word;
+            c += lw + 1;
+        }
+    }
+    out << ".\n";
+}
+
+
 
