@@ -61,7 +61,7 @@ class mystats:
         if self._timedout:
             return "TO"
         if self._memout:
-            return "TO"
+            return "MO"
         if self._fileerr or (None==self._peakmdd):
             return "--"
         return f"{self._peakmdd:,}"
@@ -71,7 +71,7 @@ class mystats:
         if self._timedout:
             return "timeout"
         if self._memout:
-            return "TO"
+            return "MO"
         if self._fileerr:
             return "--"
         return f"{self._finalmdd:,}"
