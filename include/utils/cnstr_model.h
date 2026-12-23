@@ -43,10 +43,9 @@ class cnstr_model {
             public:
                 /**
                     Base class constructor.
-                        @param  L   Total number of variables;
-                                    needed to initialize depends array.
+                        @param  D   Domain; needed to initialize depends array.
                  */
-                constraint(unsigned L);
+                constraint(const MEDDLY::domain& D);
                 virtual ~constraint();
 
                 /**
@@ -95,7 +94,7 @@ class cnstr_model {
                         v1 <c> v2 + d
                     where <c> is a comparison operation.
                  */
-                compare_two_vars(unsigned L, unsigned v1,
+                compare_two_vars(const MEDDLY::domain& D, unsigned v1,
                         comparison c, unsigned v2, int d);
 
                 inline bool eval(unsigned val1, unsigned val2) const {

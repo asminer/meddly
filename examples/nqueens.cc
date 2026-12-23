@@ -116,7 +116,8 @@ bool nqueens::build_model(MEDDLY::output &out)
     for (unsigned i=0; i<N; i++) {
         sizes[i] = N;
     }
-    set_domain(MEDDLY::domain::createBottomUp(sizes, N));
+    MEDDLY::domain* D = MEDDLY::domain::createBottomUp(sizes, N);
+    set_domain(D);
     delete[] sizes;
 
     //
@@ -125,10 +126,10 @@ bool nqueens::build_model(MEDDLY::output &out)
     for (unsigned i=2; i<=N; i++) {
         // row i constraints wrt all previous rows
         for (unsigned j=1; j<i; j++) {
-            add_constraint(new compare_two_vars(N, i, comparison::NE, j, 0));
+            add_constraint(new compare_two_vars(*D, i, comparison::NE, j, 0));
             const int d = i-j;
-            add_constraint(new compare_two_vars(N, i, comparison::NE, j, d));
-            add_constraint(new compare_two_vars(N, i, comparison::NE, j, -d));
+            add_constraint(new compare_two_vars(*D, i, comparison::NE, j, d));
+            add_constraint(new compare_two_vars(*D, i, comparison::NE, j, -d));
         }
     } // for i
 

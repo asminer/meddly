@@ -39,9 +39,10 @@ inline void show_comparison(MEDDLY::output &out, cnstr_model::comparison cmp)
 // *                                                                *
 // ******************************************************************
 
-cnstr_model::constraint::constraint(unsigned L) : depends(L)
+cnstr_model::constraint::constraint(const MEDDLY::domain& D)
+    : depends(D.getNumVariables())
 {
-    for (unsigned i=0; i<L; i++) {
+    for (unsigned i=0; i<D.getNumVariables(); i++) {
         depends[i] = false;
     }
 }
@@ -112,8 +113,8 @@ bool cnstr_model::constraint::deps_equal(const constraint* C) const
 // *                                                                *
 // ******************************************************************
 
-cnstr_model::compare_two_vars::compare_two_vars(unsigned L, unsigned _v1,
-        comparison c, unsigned _v2, int d) : constraint(L)
+cnstr_model::compare_two_vars::compare_two_vars(const MEDDLY::domain &D,
+        unsigned _v1, comparison c, unsigned _v2, int d) : constraint(D)
 {
     v1 = _v1;
     v2 = _v2;
