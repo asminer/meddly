@@ -244,8 +244,42 @@ class cnstr_model {
         }
 
     private:
-        void accumulate(bool fwd, std::vector <MEDDLY::dd_edge*> &A) const;
-        void fold(std::vector <MEDDLY::dd_edge*> &A) const;
+        inline void start_iter(MEDDLY::output &out, unsigned ino,
+                unsigned acc, unsigned term) const
+        {
+            if (verb<4) return;
+            out << "    Iter";
+            out.put(ino, 6);
+            out << ": ";
+            out.put(acc, 6);
+            out << " *= ";
+            out.put(term, 6);
+            out << ": ";
+            out.flush();
+        }
+        inline void done_iter(MEDDLY::output &out, double sec) const
+        {
+            if (verb<4) return;
+            out.put(sec, 12, 4);
+            out << " sec";
+            out.put(Fset->getCurrentNumNodes(), 12);
+            out << " nodes";
+            unsigned long mem = Fset->getCurrentMemoryUsed();
+            unsigned units = 0;
+            while (mem >= 1024) {
+                mem /= 1024;
+                ++units;
+            }
+            const char* uletters = " KMGTPEZYabcdefgh";
+            out.put(mem, 5);
+            out << ' ' << uletters[units] << "bytes\n";
+            out.flush();
+        }
+
+        void accumulate(MEDDLY::output &out, bool fwd,
+                std::vector <MEDDLY::dd_edge*> &A) const;
+        void fold(MEDDLY::output &out,
+                std::vector <MEDDLY::dd_edge*> &A) const;
 
     private:
         std::vector <constraint*> constraints;    // model constraints

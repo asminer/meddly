@@ -105,8 +105,8 @@ bool nqueens::build_model(MEDDLY::output &out)
         std::cerr << "Missing or bad size.\n";
         return false;
     }
-    out << "Initializing constraints for placing " << N << " queens"
-        << "onto an " << N << "x" << N << " chessboard.\n";
+    out << "Initializing constraints for placing " << N
+        << " queens onto an " << N << "x" << N << " chessboard.\n";
     out.flush();
 
     //

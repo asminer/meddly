@@ -484,24 +484,24 @@ void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
     // Solve
     //
     watch.note_time();
-    out << "Intersecting constraints";
+    out << "Performing " << A.size()-1 << " intersections";
     switch (howsolve) {
         case 'a':
             out << " using forward accumulation\n";
             out.flush();
-            accumulate(true, A);
+            accumulate(out, true, A);
             break;
 
         case 'r':
             out << " using backward accumulation\n";
             out.flush();
-            accumulate(false, A);
+            accumulate(out, false, A);
             break;
 
         case 'f':
             out << " using pairwise folding\n";
             out.flush();
-            fold(A);
+            fold(out, A);
             break;
 
         default:
@@ -669,28 +669,65 @@ void cnstr_model::printStats(MEDDLY::output &out, const MEDDLY::forest* F)
 // private methods
 // ******************************************************************
 
-void cnstr_model::accumulate(bool fwd, std::vector <MEDDLY::dd_edge*> &A) const
+void cnstr_model::accumulate(MEDDLY::output &out, bool fwd,
+        std::vector <MEDDLY::dd_edge*> &A) const
 {
     using namespace MEDDLY;
+    timer w;
     if (fwd) {
         for (unsigned i=1; i<A.size(); i++) {
+            start_iter(out, i, 0, i);
+            w.note_time();
+
             apply(INTERSECTION, *A[0], *A[i], *A[0]);
             delete A[i];
             A[i] = nullptr;
+
+            w.note_time();
+            done_iter(out, w.get_last_seconds());
         }
     } else {
         for (unsigned i=A.size(); i>1; ) {
             --i;
+            start_iter(out, A.size()-i, i-1, i);
+            w.note_time();
+
             apply(INTERSECTION, *A[i-1], *A[i], *A[i-1]);
             delete A[i];
             A[i] = nullptr;
+
+            w.note_time();
+            done_iter(out, w.get_last_seconds());
         }
     }
 }
 
 // ******************************************************************
 
-void cnstr_model::fold(std::vector <MEDDLY::dd_edge*> &A) const
+void cnstr_model::fold(MEDDLY::output &out,
+        std::vector <MEDDLY::dd_edge*> &A) const
 {
+    using namespace MEDDLY;
+
+    timer w;
+    unsigned c=1;
+    unsigned step=1;
+    while (step < A.size()) {
+        for (unsigned i=0; i<A.size(); i+=2*step) {
+            if (i+step >= A.size()) break;
+
+            start_iter(out, c, i, i+step);
+            w.note_time();
+
+            apply(INTERSECTION, *A[i], *A[i+step], *A[i]);
+            delete A[i+step];
+            A[i+step] = nullptr;
+
+            w.note_time();
+            done_iter(out, w.get_last_seconds());
+            ++c;
+        }
+        step *= 2;
+    }
 }
 
