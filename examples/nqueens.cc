@@ -208,12 +208,13 @@ bool nqueens::build_model(MEDDLY::output &out)
     } // for i
 
     if (!coluniq) {
-        throw "At least one queen per column: not implemented yet";
-        //
-        // Add constraints of the form:
-        //  x1 == c or x2 == c or ... or xN == c
-        // for every column c
-        //
+        for (unsigned c=0; c<N; c++) {
+            compare_values* colfill = new compare_values(*D);
+            for (unsigned k=1; k<=N; k++) {
+                colfill->add_pair(k, c);
+            }
+            add_constraint(colfill);
+        } // for c
     }
 
     return true;

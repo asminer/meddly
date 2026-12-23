@@ -227,6 +227,61 @@ void cnstr_model::compare_two_vars::show(MEDDLY::output &out) const
 
 // ******************************************************************
 // *                                                                *
+// *              cnstr_model::compare_values  methods              *
+// *                                                                *
+// ******************************************************************
+
+cnstr_model::compare_values::compare_values(const MEDDLY::domain& D)
+    : constraint(D)
+{
+}
+
+// ******************************************************************
+
+void cnstr_model::compare_values::add_pair(unsigned level, int value)
+{
+    add_dependency(level);
+    cmplist.push_back( level_value(level, value) );
+
+    for (unsigned i=cmplist.size(); i; ) {
+        --i;
+        if (0==i) return;
+        if (cmplist[i].before(cmplist[i-1])) {
+            cmplist[i].swap(cmplist[i-1]);
+        } else {
+            return;
+        }
+    }
+}
+
+// ******************************************************************
+
+void cnstr_model::compare_values::build_edge(MEDDLY::dd_edge &r)
+{
+    using namespace MEDDLY;
+    forest* mdd = r.getForest();
+    mdd->createConstant(false, r);
+
+    // TBD
+}
+
+// ******************************************************************
+
+void cnstr_model::compare_values::show(MEDDLY::output &out) const
+{
+    if (0==cmplist.size()) {
+        out << "false";
+        return;
+    }
+    for (unsigned i=0; i<cmplist.size(); i++) {
+        if (i) out << " v ";
+        out << "(x_" << cmplist[i].level << " == " << cmplist[i].value << ")";
+    }
+}
+
+
+// ******************************************************************
+// *                                                                *
 // *                cnstr_model::conjunction methods                *
 // *                                                                *
 // ******************************************************************

@@ -28,6 +28,31 @@
  */
 class cnstr_model {
     public:
+        struct level_value {
+                unsigned level;
+                int value;
+            public:
+                level_value(unsigned lvl, int val) {
+                    MEDDLY_DCASSERT(lvl > 0);
+                    MEDDLY_DCASSERT(val >= 0);
+                    level = lvl;
+                    value = val;
+                }
+                inline void swap (level_value &x) {
+                    unsigned k = level;
+                    level = x.level;
+                    x.level = k;
+                    int tmp = value;
+                    value = x.value;
+                    x.value = tmp;
+                }
+                inline bool before(const level_value &x) {
+                    if (level < x.level) return true;
+                    if (level > x.level) return false;
+                    return value < x.value;
+                }
+        };
+    public:
         enum class comparison {
             EQ,
             NE,
@@ -151,6 +176,23 @@ class cnstr_model {
                     }
                 }
 
+        };
+    public:
+        class compare_values : public constraint {
+                std::vector <level_value> cmplist;
+            public:
+                /**
+                    Create a constraint that compares variables to values.
+                    If any of the variables equals the corresponding value,
+                    the constraint is satisfied.
+                 */
+                compare_values(const MEDDLY::domain& D);
+
+                /// Add a level, value pair to the constraint.
+                void add_pair(unsigned level, int value);
+
+                virtual void build_edge(MEDDLY::dd_edge &r);
+                virtual void show(MEDDLY::output &out) const;
         };
     public:
         class conjunction : public constraint {
