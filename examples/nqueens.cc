@@ -70,9 +70,11 @@ class nqueens : public cnstr_model {
 nqueens::nqueens()
 {
     N = 0;
-    set_garbage('m');
     modtype = 'q';
+
+    set_garbage('m');
     set_threshold(200);
+    set_solve_method('f');
 }
 
 // ******************************************************************
