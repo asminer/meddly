@@ -72,6 +72,7 @@ nqueens::nqueens()
     N = 0;
     set_garbage('m');
     modtype = 'q';
+    set_threshold(200);
 }
 
 // ******************************************************************
@@ -80,14 +81,14 @@ bool nqueens::process_arg(unsigned &i, const char** argv)
 {
     if (cnstr_model::process_arg(i, argv)) return true;
 
-    if (0==strcmp("-f", argv[i])) {
+    if (0==strcmp("-flat", argv[i])) {
         ++i;
         modtype = 'f';
         return true;
     }
-    if (0==strcmp("-g", argv[i])) {
+    if (0==strcmp("-queen", argv[i])) {
         ++i;
-        modtype = 'g';
+        modtype = 'q';
         return true;
     }
 
@@ -115,8 +116,8 @@ void nqueens::show_usage(std::ostream &out, const char* arg0)
 
     show_section(out, "MODEL PARAMETERS");
     show_switch(out, "N", "board size and number of queens");
-    show_switch(out, "-f", "Flat model (list of comparisons)", 'f' == modtype);
-    show_switch(out, "-q", "One massive constraint per queen", 'q'==modtype);
+    show_switch(out, "-flat", "Flat model (list of comparisons)", 'f' == modtype);
+    show_switch(out, "-queen", "One massive constraint per queen", 'q'==modtype);
 
     cnstr_model::show_usage(out);
 }

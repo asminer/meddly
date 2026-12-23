@@ -265,6 +265,9 @@ class cnstr_model {
         inline bool approx_cardinality() const {
             return approx;
         }
+        inline void set_threshold(unsigned t) {
+            thresh = t;
+        }
 
     private:
         inline void start_iter(MEDDLY::output &out, unsigned ino,
