@@ -109,6 +109,35 @@ bool cnstr_model::constraint::deps_equal(const constraint* C) const
 
 // ******************************************************************
 // *                                                                *
+// *            cnstr_model::sorted_constraints  methods            *
+// *                                                                *
+// ******************************************************************
+
+void cnstr_model::sorted_constraints::reverse()
+{
+    std::reverse(list.begin(), list.end());
+}
+
+// ******************************************************************
+
+void cnstr_model::sorted_constraints::_add(constraint *c)
+{
+    list.push_back(c);
+    for (unsigned i=list.size(); i; ) {
+        --i;
+        if (0==i) return;
+        if (list[i]->deps_less_than(list[i-1])) {
+            constraint* t = list[i];
+            list[i] = list[i-1];
+            list[i-1] = t;
+        } else {
+            return;
+        }
+    }
+}
+
+// ******************************************************************
+// *                                                                *
 // *             cnstr_model::compare_two_vars  methods             *
 // *                                                                *
 // ******************************************************************
@@ -198,18 +227,18 @@ void cnstr_model::compare_two_vars::show(MEDDLY::output &out) const
 
 // ******************************************************************
 // *                                                                *
-// *              cnstr_model::and_constraints methods              *
+// *                cnstr_model::conjunction methods                *
 // *                                                                *
 // ******************************************************************
 
-cnstr_model::and_constraints::and_constraints(const MEDDLY::domain& D)
+cnstr_model::conjunction::conjunction(const MEDDLY::domain& D)
     : constraint(D)
 {
 }
 
 // ******************************************************************
 
-void cnstr_model::and_constraints::build_edge(MEDDLY::dd_edge &r)
+void cnstr_model::conjunction::build_edge(MEDDLY::dd_edge &r)
 {
     using namespace MEDDLY;
     forest* mdd = r.getForest();
@@ -224,7 +253,7 @@ void cnstr_model::and_constraints::build_edge(MEDDLY::dd_edge &r)
 
 // ******************************************************************
 
-void cnstr_model::and_constraints::show(MEDDLY::output &out) const
+void cnstr_model::conjunction::show(MEDDLY::output &out) const
 {
     if (terms.size()<1) {
         out << "true";
@@ -236,6 +265,52 @@ void cnstr_model::and_constraints::show(MEDDLY::output &out) const
     }
     for (unsigned i=0; i<terms.size(); i++) {
         if (i) out << " ^ ";
+        out << "(";
+        terms[i]->show(out);
+        out << ")";
+    }
+}
+
+// ******************************************************************
+// *                                                                *
+// *                cnstr_model::disjunction methods                *
+// *                                                                *
+// ******************************************************************
+
+cnstr_model::disjunction::disjunction(const MEDDLY::domain& D)
+    : constraint(D)
+{
+}
+
+// ******************************************************************
+
+void cnstr_model::disjunction::build_edge(MEDDLY::dd_edge &r)
+{
+    using namespace MEDDLY;
+    forest* mdd = r.getForest();
+    mdd->createConstant(true, r);
+
+    for (unsigned i=0; i<terms.size(); i++) {
+        dd_edge t(mdd);
+        terms[i]->build_edge(t);
+        apply(UNION, r, t, r);
+    }
+}
+
+// ******************************************************************
+
+void cnstr_model::disjunction::show(MEDDLY::output &out) const
+{
+    if (terms.size()<1) {
+        out << "true";
+        return;
+    }
+    if (1==terms.size()) {
+        terms[0]->show(out);
+        return;
+    }
+    for (unsigned i=0; i<terms.size(); i++) {
+        if (i) out << " v ";
         out << "(";
         terms[i]->show(out);
         out << ")";
@@ -453,27 +528,9 @@ void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
 {
     using namespace MEDDLY;
     timer watch;
-    if (verb>0) {
-        out << "Sorting constraints.\n";
-        out.flush();
-    }
-    for (unsigned i=0; i+1<constraints.size(); i++) {
-        unsigned min=i;
-        for (unsigned j=i+1; j<constraints.size(); j++) {
-            if (constraints[j]->deps_less_than( constraints[min] )) {
-                min = j;
-            }
-        }
-        if (min != i) {
-            constraint* t = constraints[i];
-            constraints[i] = constraints[min];
-            constraints[min] = t;
-        }
-    } // for i
 
     if (reverse) {
-        out << "Reversing constraints.\n";
-        std::reverse(constraints.begin(), constraints.end());
+        constraints.reverse();
     }
 
     if (verb>5) {

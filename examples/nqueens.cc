@@ -194,7 +194,7 @@ bool nqueens::build_model(MEDDLY::output &out)
             }
         }
         if ('q' == modtype) {
-            and_constraints* queen = new and_constraints(*D);
+            conjunction* queen = new conjunction(*D);
             for (unsigned j=1; j<i; j++) {
                 const int d = i-j;
                 if (coluniq) {

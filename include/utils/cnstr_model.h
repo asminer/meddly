@@ -89,6 +89,35 @@ class cnstr_model {
 
         }; // class constraint
     public:
+        class sorted_constraints {
+                std::vector <constraint*> list;
+            public:
+                inline void add(constraint *c) {
+                    if (c) _add(c);
+                }
+                inline constraint* operator[](unsigned i) {
+#ifdef DEVELOPMENT_CODE
+                    return list.at(i);
+#else
+                    return list[i];
+#endif
+                }
+                inline const constraint* operator[](unsigned i) const {
+#ifdef DEVELOPMENT_CODE
+                    return list.at(i);
+#else
+                    return list[i];
+#endif
+                }
+                inline size_t size() const {
+                    return list.size();
+                }
+
+                void reverse();
+            private:
+                void _add(constraint *c);
+        };
+    public:
         class compare_two_vars : public constraint {
                 unsigned v1;
                 unsigned v2;
@@ -124,14 +153,30 @@ class cnstr_model {
 
         };
     public:
-        class and_constraints : public constraint {
-                std::vector <constraint*> terms;
+        class conjunction : public constraint {
+                sorted_constraints terms;
             public:
-                and_constraints(const MEDDLY::domain& D);
+                conjunction(const MEDDLY::domain& D);
 
                 inline void add_term(constraint* c) {
                     if (c) {
-                        terms.push_back(c);
+                        terms.add(c);
+                        add_dependencies(c);
+                    }
+                }
+
+                virtual void build_edge(MEDDLY::dd_edge &r);
+                virtual void show(MEDDLY::output &out) const;
+        };
+    public:
+        class disjunction : public constraint {
+                sorted_constraints terms;
+            public:
+                disjunction(const MEDDLY::domain& D);
+
+                inline void add_term(constraint* c) {
+                    if (c) {
+                        terms.add(c);
                         add_dependencies(c);
                     }
                 }
@@ -211,7 +256,7 @@ class cnstr_model {
         }
 
         inline void add_constraint(constraint* c) {
-            if (c) constraints.push_back(c);
+            if (c) constraints.add(c);
         }
 
         /**
@@ -308,7 +353,7 @@ class cnstr_model {
                 std::vector <MEDDLY::dd_edge*> &A) const;
 
     private:
-        std::vector <constraint*> constraints;    // model constraints
+        sorted_constraints constraints;    // model constraints
 
         MEDDLY::domain* D;      // domain for the forests
         MEDDLY::forest* Fset;   // boolean forest for constraints + solutions
