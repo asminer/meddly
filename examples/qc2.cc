@@ -775,6 +775,12 @@ int usage(const char* who)
 
 int main(int argc, const char** argv)
 {
+  /*
+    Set up MEDDLY
+  */
+  MEDDLY::initialize();
+  printf("Using %s\n", getLibraryInfo(0));
+
   /* Parse command line */
   policies p(false);
   p.setPessimistic();
@@ -852,12 +858,6 @@ int main(int argc, const char** argv)
   if (N<0) return usage(argv[0]);
   if (0==N) return 0;
   if (M<0) M=N;
-
-  /*
-    Set up MEDDLY
-  */
-  initialize();
-  printf("Using %s\n", getLibraryInfo(0));
   printf("Queen cover, %dx%d board, trying at most %d queens\n", N, N, M);
 
   /*
