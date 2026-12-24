@@ -63,7 +63,7 @@ benchName=(
     "slot 7 (exp)"
 )
 benchCmd=(
-    "#e/nqueens 14"
+    "#e/nqueens 14 -acc -t0"
     "#e/queen_cover 12"
     #
     "#e/dining_phils -n800"
