@@ -16,6 +16,8 @@
     along with this library.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+// #define DEBUG_CONSTRAINTS
+
 #include "utils/cnstr_model.h"
 #include "utils/timer.h"
 
@@ -260,9 +262,38 @@ void cnstr_model::compare_values::build_edge(MEDDLY::dd_edge &r)
 {
     using namespace MEDDLY;
     forest* mdd = r.getForest();
-    mdd->createConstant(false, r);
 
-    // TBD
+    //
+    // This assumes the MDD is fully reduced.
+    //
+    MEDDLY_DCASSERT(mdd->isFullyReduced());
+
+    const node_handle one  = mdd->handleForValue(true);
+    node_handle root = 0;
+
+    unpacked_node* U;
+    edge_value ev;
+    node_handle p;
+    unsigned u=0;
+    while (u < cmplist.size()) {
+        const unsigned ul = cmplist[u].level;
+        U = unpacked_node::newWritable(mdd, int(ul), FULL_ONLY);
+        for (unsigned i=0; i<U->getSize(); i++) {
+            U->setFull(i, mdd->linkNode(root));
+        }
+        // deal with all comparisons at this level
+        for ( ; u < cmplist.size(); ++u) {
+            if (cmplist[u].level != ul) break;
+            mdd->unlinkNode(root);
+            U->setFull(cmplist[u].value, one);
+        } // for u
+        mdd->createReducedNode(U, ev, p);
+        MEDDLY_DCASSERT(ev.isVoid());
+        mdd->unlinkNode(root);
+        root = p;
+    } // while u
+
+    r.set(root);
 }
 
 // ******************************************************************
@@ -645,6 +676,13 @@ void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
         dd_edge* c = new dd_edge(Fset);
         constraints[i]->build_edge(*c);
         A.push_back(c);
+#ifdef DEBUG_CONSTRAINTS
+        out << "Built constraint: ";
+        constraints[i]->show(out);
+        out << ":\n";
+        c->showGraph(out);
+        out << "\n";
+#endif
     }
     watch.note_time();
     if (verb>1) {

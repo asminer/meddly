@@ -69,8 +69,10 @@ void MEDDLY::node_marker::io_style::write_node(output &s, node_handle p)
     //
     s << "    node:";
     s.put(p, node_width);
-    s << " incount: ";
-    s.put(For->getNodeInCount(p));
+    if (For->usesReferenceCounts()) {
+        s << " incount: ";
+        s.put(For->getNodeInCount(p));
+    }
     s.put(' ');
     U->initFromNode(p);
     U->show(s, true);

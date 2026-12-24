@@ -400,8 +400,8 @@ bool rsgen_model::kron_event::build_nsf(MEDDLY::dd_edge &R)
 
     unsigned u=0;
     while (u < updates.size()) {
-        unsigned ul = updates[u].level;
-        int L = int(ul);
+        const unsigned ul = updates[u].level;
+        const int L = int(ul);
         root = mxd->makeIdentitiesTo(root, K, L-1, ~0);
         Uun = unpacked_node::newWritable(mxd, L, FULL_ONLY);
         for (unsigned i=0; i<Uun->getSize(); i++) {
