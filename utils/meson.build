@@ -86,12 +86,12 @@ rsgen_model_dep = declare_dependency(
 
 cnstr_model_lib = static_library('cnstr_model',
     sources: 'cnstr_model.cc',
-    dependencies: [ gmp_dep, meddly_dep, help_dep ],
+    dependencies: [ gmp_dep, zstream_dep, meddly_dep, help_dep ],
     install: false
 )
 
 cnstr_model_dep = declare_dependency(
-    dependencies: [ gmp_dep, meddly_dep, help_dep ],
+    dependencies: [ gmp_dep, zstream_dep, meddly_dep, help_dep ],
     include_directories: meddly_inc,
     link_with: cnstr_model_lib
 )

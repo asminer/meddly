@@ -329,6 +329,8 @@ class cnstr_model {
 
         static void printStats(MEDDLY::output &out, const MEDDLY::forest* F);
 
+        void write_to_file(const MEDDLY::dd_edge &e, const char* outf) const;
+
     protected:  // set defaults for command-line switches
         inline char get_solve_method() const {
             return howsolve;

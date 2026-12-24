@@ -20,6 +20,7 @@
 
 #include "utils/cnstr_model.h"
 #include "utils/timer.h"
+#include "utils/zstream.h"
 
 // ******************************************************************
 
@@ -733,6 +734,11 @@ void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
     show_cardinality(out, *(A[0]), verb>1);
 
     //
+    // Save to file
+    //
+    write_to_file(*(A[0]), file_set);
+
+    //
     // Show solutions
     //
     if ('0' != displaysols && A[0]->getNode() != 0) {
@@ -873,6 +879,24 @@ void cnstr_model::printStats(MEDDLY::output &out, const MEDDLY::forest* F)
         );
         out << "\n";
         out.flush();
+    }
+}
+
+// ******************************************************************
+
+void cnstr_model::write_to_file(const MEDDLY::dd_edge &who,
+        const char* outfile) const
+{
+    if (!outfile) return;
+    compressed_output writer(outfile);
+    if (writer) {
+        std::cout << "Writing solution MDD to " << outfile << "\n";
+        D->write(writer.outstream());
+        MEDDLY::mdd_writer mywriter(writer.outstream(), who.getForest());
+        mywriter.writeRootEdge(who);
+        mywriter.finish();
+    } else {
+        std::cout << "Couldn't write solution MDD to file " << outfile << "\n";
     }
 }
 
