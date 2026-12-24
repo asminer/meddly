@@ -274,8 +274,10 @@ class cnstr_model {
 
                 @param  out         Output stream
                 @param  mddstats    Show (EV+)MDD stats?
+
+                @return true        If there was at least one solution
         */
-        void find_solutions(MEDDLY::output &out, bool mddstats);
+        bool find_solutions(MEDDLY::output &out, bool mddstats);
 
         /**
             Tear down the model.

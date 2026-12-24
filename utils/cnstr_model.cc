@@ -611,7 +611,7 @@ void cnstr_model::show_usage(std::ostream &out, const char* arg0)
 
 // ******************************************************************
 
-void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
+bool cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
 {
     using namespace MEDDLY;
     timer watch;
@@ -632,7 +632,7 @@ void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
     }
     if ('d' == howsolve) {
         out << "Dry run; quitting.\n";
-        return;
+        return false;
     }
 
     //
@@ -762,6 +762,15 @@ void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
     if (mddstats) {
         printStats(out, Fset);
     }
+
+    //
+    // Cleanup
+    //
+    bool has_sols = A[0]->getNode() != 0;
+    delete A[0];
+    A[0] = nullptr;
+
+    return has_sols;
 }
 
 // ******************************************************************
