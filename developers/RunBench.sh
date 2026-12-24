@@ -66,11 +66,11 @@ benchCmd=(
     "#e/nqueens 14 -acc -t0"
     "#e/queen_cover 12"
     #
-    "#e/dining_phils -n800"
+    "#e/phils -approx -trad 800"
     "#e/kanban 75 -trad"
     "#e/slot 20 -trad"
     #
-    "#e/dining_phils -n10000 -dfs"
+    "#e/phils -approx -sat1 10000"
     "#e/kanban 200 -dfs"
     "#e/slot 100 -dfs"
     #
