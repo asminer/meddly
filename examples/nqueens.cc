@@ -28,10 +28,6 @@
     the column position (from 1 to N) for the queen in row i.
 */
 
-#define NEW_NQUEENS
-
-#ifdef NEW_NQUEENS
-
 #include <iostream>
 #include "meddly/meddly.h"
 #include "utils/cnstr_model.h"
@@ -297,9 +293,4 @@ int main(int argc, const char** argv)
     std::cerr << "\nSome other error?\n";
     return 4;
 }
-
-#else // not NEW_NQUEENS
-
-#endif // if NEW_NQUEENS else
-
 
