@@ -719,6 +719,8 @@ void cnstr_model::find_solutions(MEDDLY::output &out, bool mddstats)
         default:
             throw "internal: unknown howsolve";
     }
+    if (verb>0 && verb<4) out << '\n';
+    out << "Done\n";
     watch.note_time();
     if (verb>1) {
         out << "    Intersections took " << watch.get_last_seconds()

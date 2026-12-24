@@ -362,19 +362,25 @@ class cnstr_model {
         inline void start_iter(MEDDLY::output &out, unsigned ino,
                 unsigned acc, unsigned term) const
         {
-            if (verb<4) return;
-            out << "    Iter";
-            out.put(ino, 6);
-            out << ": ";
-            out.put(acc, 6);
-            out << " *= ";
-            out.put(term, 6);
-            out << ": ";
+            if (0==verb) return;
+            if (verb >= 4) {
+                out << "    Iter";
+                out.put(ino, 6);
+                out << ": ";
+                out.put(acc, 6);
+                out << " *= ";
+                out.put(term, 6);
+                out << ": ";
+            } else {
+                if (1==ino)     out << "    ";
+                else            out << ", ";
+                out << ino;
+            }
             out.flush();
         }
         inline void done_iter(MEDDLY::output &out, double sec) const
         {
-            if (verb<4) return;
+            if (verb < 4) return;
             out.put(sec, 12, 4);
             out << " sec";
             out.put(Fset->getCurrentNumNodes(), 12);
