@@ -256,6 +256,25 @@ class rsgen_model {
         */
         void generate(MEDDLY::output &out, bool mxdstats, bool mddstats);
 
+        /**
+            Find a shortest path.
+                @param  df      Distance function
+                @param  ts      State we want to reach, from an initial state.
+                @param  states  On output: sequence of states.
+                                states[0] will be an initial state,
+                                and states[size-1] will be ts.
+                @param  events  On output: sequence of events to fire,
+                                such that fire(states[i], events[i])
+                                contains states[i+1].
+
+                @return true,   iff we successfully found a path.
+        */
+        bool find_shortest(const MEDDLY::dd_edge &df,
+                const MEDDLY::minterm &ts,
+                std::vector<MEDDLY::minterm> &states,
+                std::vector<event*> &events);
+
+
         /// Build a monolithic relation.
         void build_monolithic(MEDDLY::dd_edge &R);
 

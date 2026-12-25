@@ -64,6 +64,8 @@ class knight_tour : public rsgen_model {
                 const MEDDLY::dd_edge &e);
 
     protected:
+        void show_state(MEDDLY::output &out, const MEDDLY::minterm &st) const;
+
         kron_event* make_move(unsigned r, unsigned c, int dr, int dc);
 
     private:
@@ -292,9 +294,51 @@ void knight_tour::after_generation(MEDDLY::output &out,
         rangeval infty(range_special::PLUS_INFINITY, range_type::INTEGER);
         finish.buildFunctionMin(infty, completed);
         apply(MAXIMUM, rs, completed, completed);
+
+        std::vector <minterm> slist;
+        std::vector <event*> elist;
+        dd_edge::iterator last = completed.begin();
+        if (last) {
+            out << "Generating a tour...\n";
+            find_shortest(rs, *last, slist, elist);
+            for (unsigned d=0; d<slist.size(); d++) {
+                out << "Step " << d << ":\n";
+                show_state(out, slist[d]);
+                out << "\n";
+            }
+        } else {
+            out << "There are no "
+                << (closed ? "closed" : "open or closed")
+                << " tours\n";
+        }
     }
+}
 
+// ******************************************************************
 
+void knight_tour::show_state(MEDDLY::output &out, const MEDDLY::minterm &s)
+    const
+{
+    const char* stchar = " .kk";
+
+    for (unsigned r=0; r<R; r++) {
+        if (r) {
+            out.put('\t');
+            for (unsigned c=0; c<C; c++) {
+                if (c) out.put('+');
+                out.put("---");
+            }
+            out.put('\n');
+        }
+        out.put('\t');
+        for (int c=0; c<int(C); c++) {
+            if (c) out.put('|');
+            out.put(' ');
+            out.put(stchar[s.getVar(pos2level(r,c))]);
+            out.put(' ');
+        }
+        out.put('\n');
+    }
 }
 
 // ******************************************************************

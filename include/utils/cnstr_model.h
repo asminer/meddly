@@ -23,6 +23,27 @@
 #include "utils/help.h"
 
 /**
+    Other constraint types to add:
+
+        (1) user-defined on a pair of variables x_i, x_j:
+            provides function f, where f(x_i, x_j) is true/false
+
+        (2) linear sum
+                x_i + x_j + x_k + ... >< c
+            for any comparison ><:
+                ==, !=, <, <=, >, >=
+
+        (3) weighted linear sum
+                a_i x_i + a_j x_j + a_k x_k + ...  >< c
+            for any comparison ><:
+                ==, !=, <, <=, >, >=
+            this subsumes x_i >< x_j + delta
+
+
+        We need (2) for queen cover (to limit solutions to Q queens)
+ */
+
+/**
     Class for a "model" to help coordinate the various
     constraint problem examples.
  */

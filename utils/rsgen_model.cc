@@ -957,6 +957,94 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
 
 // ******************************************************************
 
+bool rsgen_model::find_shortest(const MEDDLY::dd_edge &df,
+                const MEDDLY::minterm &ts,
+                std::vector<MEDDLY::minterm> &slist,
+                std::vector<event*> &elist)
+{
+    using namespace MEDDLY;
+
+    //
+    // Get distance for the given state
+    // If infinity, return immediately as unreachable
+    //
+    rangeval dist;
+    df.evaluate(ts, dist);
+    if (dist.isPlusInfinity()) return false;
+
+    //
+    // Build relation for each event
+    //
+    if (!Fmxd) {
+        Fmxd = forest::create(D, RELATION,
+                    range_type::BOOLEAN,
+                    edge_labeling::MULTI_TERMINAL
+        );
+    }
+    std::vector <MEDDLY::dd_edge> Re(events.size());
+    for (unsigned i=0; i<events.size(); i++) {
+        Re[i].attach(Fmxd);
+        events[i]->build_nsf(Re[i]);
+    }
+
+    //
+    // Build a forest for states
+    //
+    forest* Fstate = forest::create(D, SET,
+            range_type::BOOLEAN,
+            edge_labeling::MULTI_TERMINAL
+    );
+
+    //
+    // Set up
+    //
+    slist.resize(long(dist)+1);
+    slist[long(dist)].setFrom(ts);
+    elist.resize(long(dist));
+
+    //
+    // Search backwards:
+    // Find an event that, when fired backwards from state,
+    // will reach a state with distance d-1.
+    //
+    for (long d = long(dist); d>0; --d) {
+        dd_edge state(Fstate);
+        slist[d].setValue(true);
+        slist[d].buildFunction(false, state);
+        dd_edge prev(Fstate);
+        bool found = false;
+        for (unsigned e=0; e<Re.size(); e++) {
+            apply(PRE_IMAGE, state, Re[e], prev);
+            // explicitly check if any have distance d-1
+            for (dd_edge::iterator I = prev.begin(); I; ++I) {
+                rangeval pd;
+                df.evaluate(*I, pd);
+                if (pd.isNormal()) {
+                    if (d-1 == long(pd)) {
+                        found = true;
+                        slist[d-1].setFrom(*I);
+                        elist[d-1] = events[e];
+                        break;
+                    }
+                }
+            } // for I
+            if (found) break;
+        }
+        if (!found) {
+            throw "No previous state found?";
+        }
+    } // for d
+
+
+    //
+    // Cleanup
+    //
+    forest::destroy(Fstate);
+    return true;
+}
+
+// ******************************************************************
+
 void rsgen_model::build_monolithic(MEDDLY::dd_edge &R)
 {
 #ifdef SHOW_MXD_FOREST

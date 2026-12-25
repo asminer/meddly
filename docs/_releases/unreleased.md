@@ -5,6 +5,10 @@ number: changes
 layout: single
 ---
 
+### New features
+
+* Implemented new versions of Saturation...
+
 ### Interface Changes
 
 In class ```dd_edge```:
@@ -22,3 +26,9 @@ In class ```dd_edge```:
 
 * Multi-terminal distance function change: unreachable states
   now have distance 0. Initial states now have distance 1.
+
+### Examples
+
+* Common mini library for reachability examples, in directory ```utils```
+
+* Common mini library for constraint examples, in directory ```utils```

@@ -541,12 +541,28 @@ MEDDLY::minterm::~minterm()
 
 void MEDDLY::minterm::setFrom(const minterm &m)
 {
-    if (_D != m._D) {
-        throw error(error::DOMAIN_MISMATCH, __FILE__, __LINE__);
+    if (!_D) {
+        //
+        // Late initialization
+        //
+        _D = m._D;
+        for_relations = m.for_relations;
+        initVectors();
+    } else {
+        //
+        // Domain and set vs relation already set
+        // Make sure they match
+        //
+        if (_D != m._D) {
+            throw error(error::DOMAIN_MISMATCH, __FILE__, __LINE__);
+        }
+        if (for_relations != m.for_relations) {
+            throw error(error::DOMAIN_MISMATCH, __FILE__, __LINE__);
+        }
     }
-    if (for_relations != m.for_relations) {
-        throw error(error::DOMAIN_MISMATCH, __FILE__, __LINE__);
-    }
+    //
+    // Actually fill
+    //
     if (for_relations) {
         setAll(m._from, m._to, m.value);
     } else {
