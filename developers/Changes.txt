@@ -11,7 +11,7 @@ cnstr_model:
             for any comparison ><:
                 ==, !=, <, <=, >, >=
 
-        constraints of the form x_i == a_1 OR a_j == a_2 OR ...
+        constraints of the form x_i == a_1 OR x_j == a_2 OR ...
             (allowing the same variable twice)
             (allow arbitrary comparisons?)
 

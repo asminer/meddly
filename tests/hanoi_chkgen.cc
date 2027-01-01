@@ -180,6 +180,8 @@ bool hanoi::process_arg(unsigned &i, const char** argv)
 
 void hanoi::show_usage(std::ostream &out, const char* arg0)
 {
+    using namespace HELP;
+
     show_synopsis(out, arg0, "[options]");
     show_description(out, "TEST DESCRIPTION", "Generate reachable states for small instances of Tower of Hanoi, enumerate them and compare against an oracle.");
 

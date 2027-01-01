@@ -550,6 +550,11 @@ class MEDDLY::forest {
             return nodeHeaders.lastUsedHandle();
         }
 
+        /// Does the forest use reference counts
+        inline bool usesReferenceCounts() const {
+            return deflt.useReferenceCounts;
+        }
+
         /// Returns the in-count for a node.
         inline unsigned long getNodeInCount(node_handle p) const {
 #ifdef REFCOUNTS_ON

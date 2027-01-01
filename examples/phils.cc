@@ -101,6 +101,8 @@ bool phils::process_arg(unsigned &i, const char** argv)
 
 void phils::show_usage(std::ostream &out, const char* arg0)
 {
+    using namespace HELP;
+
     show_synopsis(out, arg0, "[options] N");
 
     show_description(out, "MODEL DESCRIPTION", "Classic dining philosophers model. Each philosopher may be in one of five states: Thinking, Hungry with no forks, Hungry with their left fork, Hungry with their right fork, and Eating.");

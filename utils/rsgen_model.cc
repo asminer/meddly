@@ -400,8 +400,8 @@ bool rsgen_model::kron_event::build_nsf(MEDDLY::dd_edge &R)
 
     unsigned u=0;
     while (u < updates.size()) {
-        unsigned ul = updates[u].level;
-        int L = int(ul);
+        const unsigned ul = updates[u].level;
+        const int L = int(ul);
         root = mxd->makeIdentitiesTo(root, K, L-1, ~0);
         Uun = unpacked_node::newWritable(mxd, L, FULL_ONLY);
         for (unsigned i=0; i<Uun->getSize(); i++) {
@@ -668,6 +668,8 @@ bool rsgen_model::process_arg(unsigned &i, const char** argv)
 
 void rsgen_model::show_usage(std::ostream &out, const char* arg0)
 {
+    using namespace HELP;
+
     show_synopsis(out, arg0, "[options]");
 
     if (allow_generation_types) {
@@ -694,15 +696,15 @@ void rsgen_model::show_usage(std::ostream &out, const char* arg0)
     show_switch(out, "-vL", "Set verbosity (0..9) for traditional (default 0)");
 
     show_section(out, "GARBAGE COLLECTION");
-    show_switch(out, "-ms", "mark and sweep");
-    show_switch(out, "-opt", "optimistic reference counts");
-    show_switch(out, "-pess", "pessimistic reference counts");
+    show_switch(out, "-ms", "mark and sweep", 'm' == garbage);
+    show_switch(out, "-opt", "optimistic reference counts", 'o' == garbage);
+    show_switch(out, "-pess", "pessimistic reference counts", 'p' == garbage);
     if (allow_output_files) {
         show_section(out, "FILE OUTPUT");
         show_switch(out, "-wr file", "write the transition relation to file");
         show_switch(out, "-ws file", "write the generated set to file");
         out << "\n";
-        show_switch(out, nullptr, "Output filenames ending in .gz or .xz will be compressed.");
+        show_switch(out, nullptr, "Output filenames ending in .gz or .xz will be compressed");
     }
 #ifdef HAVE_LIBGMP
     show_section(out, "CARDINALITY");
@@ -867,6 +869,7 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
     switch (gen_method) {
         case 't':
             out << " using traditional algorithm (no frontier)\n";
+            out.flush();
             if (check_dir) {
                 trad_with_checkpoints(nsf, init_state, reachable);
             } else {
@@ -881,6 +884,7 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
                 throw "Cannot use traditional with frontier for distance";
             }
             out   << " using traditional algorithm (with frontier)\n";
+            out.flush();
             rsgen = build(REACHABLE_TRAD_FS(forwd), Fset, Fmxd, Fset);
             if (verb) rsgen->setProgressNotifier(my_progress);
             rsgen->compute(init_state, nsf, reachable);
@@ -888,6 +892,7 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
 
         case 'd':
             out << " using default saturation\n";
+            out.flush();
             apply(REACHABLE_SATUR(forwd), init_state, nsf, reachable);
             break;
 
@@ -895,6 +900,7 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
         case '2':
         case '3':
             out << " using saturation v" << gen_method << "\n";
+            out.flush();
             apply(REACHABLE_SATUR(forwd, gen_method - '0'),
                     init_state, nsf, reachable);
             break;
@@ -903,6 +909,7 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
         case 'x':
             out << " using explicit generation\n";
             out << "    using batch size " << expl_batch << "\n";
+            out.flush();
             gen_explicit(init_state, reachable);
             break;
 
@@ -946,6 +953,94 @@ void rsgen_model::generate(MEDDLY::output &out, bool mxdstats, bool mddstats)
     if (mddstats) {
         printStats(out, Fset);
     }
+}
+
+// ******************************************************************
+
+bool rsgen_model::find_shortest(const MEDDLY::dd_edge &df,
+                const MEDDLY::minterm &ts,
+                std::vector<MEDDLY::minterm> &slist,
+                std::vector<event*> &elist)
+{
+    using namespace MEDDLY;
+
+    //
+    // Get distance for the given state
+    // If infinity, return immediately as unreachable
+    //
+    rangeval dist;
+    df.evaluate(ts, dist);
+    if (dist.isPlusInfinity()) return false;
+
+    //
+    // Build relation for each event
+    //
+    if (!Fmxd) {
+        Fmxd = forest::create(D, RELATION,
+                    range_type::BOOLEAN,
+                    edge_labeling::MULTI_TERMINAL
+        );
+    }
+    std::vector <MEDDLY::dd_edge> Re(events.size());
+    for (unsigned i=0; i<events.size(); i++) {
+        Re[i].attach(Fmxd);
+        events[i]->build_nsf(Re[i]);
+    }
+
+    //
+    // Build a forest for states
+    //
+    forest* Fstate = forest::create(D, SET,
+            range_type::BOOLEAN,
+            edge_labeling::MULTI_TERMINAL
+    );
+
+    //
+    // Set up
+    //
+    slist.resize(long(dist)+1);
+    slist[long(dist)].setFrom(ts);
+    elist.resize(long(dist));
+
+    //
+    // Search backwards:
+    // Find an event that, when fired backwards from state,
+    // will reach a state with distance d-1.
+    //
+    for (long d = long(dist); d>0; --d) {
+        dd_edge state(Fstate);
+        slist[d].setValue(true);
+        slist[d].buildFunction(false, state);
+        dd_edge prev(Fstate);
+        bool found = false;
+        for (unsigned e=0; e<Re.size(); e++) {
+            apply(PRE_IMAGE, state, Re[e], prev);
+            // explicitly check if any have distance d-1
+            for (dd_edge::iterator I = prev.begin(); I; ++I) {
+                rangeval pd;
+                df.evaluate(*I, pd);
+                if (pd.isNormal()) {
+                    if (d-1 == long(pd)) {
+                        found = true;
+                        slist[d-1].setFrom(*I);
+                        elist[d-1] = events[e];
+                        break;
+                    }
+                }
+            } // for I
+            if (found) break;
+        }
+        if (!found) {
+            throw "No previous state found?";
+        }
+    } // for d
+
+
+    //
+    // Cleanup
+    //
+    forest::destroy(Fstate);
+    return true;
 }
 
 // ******************************************************************
@@ -999,99 +1094,6 @@ void rsgen_model::destroy_model()
 // *                                                                *
 // *                 rsgen_model  protected methods                 *
 // *                                                                *
-// ******************************************************************
-
-void rsgen_model::show_section(std::ostream &out, const char* sec) const
-{
-    out << "\n";
-    out << sec << "\n";
-    out << "\n";
-}
-
-// ******************************************************************
-
-void rsgen_model::show_synopsis(std::ostream &out, const char* arg0,
-        const char* usage) const
-{
-    if (arg0) {
-        show_section(out, "SYNOPSIS");
-        out << "    " << basename(arg0) << " " << usage << "\n";
-    }
-}
-
-// ******************************************************************
-
-void rsgen_model::show_description(std::ostream &out, const char* sec,
-        const char* para) const
-{
-    show_section(out, sec);
-    char word[40];  // overkill
-    int c = 0;
-    for (;;) {
-        para = copy_next_word(para, word, 40);
-        if (!para) break;
-        unsigned lw = strlen(word);
-        if (c + lw + 1 > 75) {
-            out << "\n";
-            c = 0;
-        }
-        if (0==c) {
-            out << "    " << word;
-            c = 4 + lw;
-        } else {
-            out << " " << word;
-            c += lw + 1;
-        }
-    }
-    if (c) out << "\n";
-}
-
-// ******************************************************************
-
-void rsgen_model::show_switch(std::ostream &out, const char* sw,
-        const char* para, bool def) const
-{
-    if (sw) {
-        char swbuf[11];
-        for (unsigned i=0; i<10; i++) {
-            if (*sw) {
-                swbuf[i] = *sw;
-                ++sw;
-            } else {
-                swbuf[i] = ' ';
-            }
-        }
-        swbuf[10] = 0;
-        out << "    " << swbuf << " : ";
-    } else {
-        out << "                 ";
-    }
-    char word[40];
-    int c = 0;
-    const char* lastword = def ? "(default)" : nullptr;
-    for (;;) {
-        if (!para) break;
-        para = copy_next_word(para, word, 40);
-        if (!para) {
-            if (!lastword) break;
-            strncpy(word, lastword, 40);
-        }
-        unsigned lw = strlen(word);
-        if (c + lw + 1 > 58) {
-            out << "\n                 ";
-            c = 0;
-        }
-        if (0==c) {
-            out << word;
-            c = lw;
-        } else {
-            out << " " << word;
-            c += lw + 1;
-        }
-    }
-    out << ".\n";
-}
-
 // ******************************************************************
 
 void rsgen_model::gen_explicit(const MEDDLY::dd_edge &init,

@@ -56,8 +56,8 @@ executable(
 ######################################################################
 
 executable(
-    'knight',
-    'knight.cc',
+    'knight_tour_rs',
+    'knight_tour_rs.cc',
     dependencies: [ gmp_dep, meddly_dep, rsgen_model_dep ]
 )
 
@@ -106,7 +106,7 @@ executable(
 executable(
     'nqueens',
     'nqueens.cc',
-    dependencies: [ gmp_dep, meddly_dep]
+    dependencies: [ gmp_dep, meddly_dep, cnstr_model_dep ]
 )
 
 ######################################################################

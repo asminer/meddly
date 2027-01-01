@@ -73,6 +73,8 @@ bool slotted::process_arg(unsigned &i, const char** argv)
 
 void slotted::show_usage(std::ostream &out, const char* arg0)
 {
+    using namespace HELP;
+
     show_synopsis(out, arg0, "[options] N");
 
     show_description(out, "MODEL DESCRIPTION", "(Safe) Petri net model of a slotted ring network protocol. See E. Pastor, O. Roig, J. Cortadella, and R. Badia, \"Petri net analysis using boolean manipulation\", 1994.");

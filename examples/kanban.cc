@@ -75,6 +75,8 @@ bool kanban::process_arg(unsigned &i, const char** argv)
 
 void kanban::show_usage(std::ostream &out, const char* arg0)
 {
+    using namespace HELP;
+
     show_synopsis(out, arg0, "[options] N");
 
     show_description(out, "MODEL DESCRIPTION", "Petri net model of a small Kanban manufacturing system,");

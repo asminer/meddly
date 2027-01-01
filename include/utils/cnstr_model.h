@@ -20,12 +20,59 @@
 #define CNSTR_MODEL_H
 
 #include "meddly/meddly.h"
+#include "utils/help.h"
+
+/**
+    Other constraint types to add:
+
+        (1) user-defined on a pair of variables x_i, x_j:
+            provides function f, where f(x_i, x_j) is true/false
+
+        (2) linear sum
+                x_i + x_j + x_k + ... >< c
+            for any comparison ><:
+                ==, !=, <, <=, >, >=
+
+        (3) weighted linear sum
+                a_i x_i + a_j x_j + a_k x_k + ...  >< c
+            for any comparison ><:
+                ==, !=, <, <=, >, >=
+            this subsumes x_i >< x_j + delta
+
+
+        We need (2) for queen cover (to limit solutions to Q queens)
+ */
 
 /**
     Class for a "model" to help coordinate the various
     constraint problem examples.
  */
 class cnstr_model {
+    public:
+        struct level_value {
+                unsigned level;
+                int value;
+            public:
+                level_value(unsigned lvl, int val) {
+                    MEDDLY_DCASSERT(lvl > 0);
+                    MEDDLY_DCASSERT(val >= 0);
+                    level = lvl;
+                    value = val;
+                }
+                inline void swap (level_value &x) {
+                    unsigned k = level;
+                    level = x.level;
+                    x.level = k;
+                    int tmp = value;
+                    value = x.value;
+                    x.value = tmp;
+                }
+                inline bool before(const level_value &x) {
+                    if (level < x.level) return true;
+                    if (level > x.level) return false;
+                    return value < x.value;
+                }
+        };
     public:
         enum class comparison {
             EQ,
@@ -42,10 +89,9 @@ class cnstr_model {
             public:
                 /**
                     Base class constructor.
-                        @param  L   Total number of variables;
-                                    needed to initialize depends array.
+                        @param  D   Domain; needed to initialize depends array.
                  */
-                constraint(unsigned L);
+                constraint(const MEDDLY::domain& D);
                 virtual ~constraint();
 
                 /**
@@ -70,12 +116,53 @@ class cnstr_model {
                  */
                 bool deps_less_than(const constraint* C) const;
 
+                /**
+                    Return true if this == C,
+                    using dependencies to determine the order.
+                */
+                bool deps_equal(const constraint* C) const;
+
                 inline void add_dependency(unsigned k) {
                     MEDDLY_DCASSERT(k>0);
                     depends[k-1] = true;
                 }
+                inline void add_dependencies(const constraint* c) {
+                    if (!c) return;
+                    for (unsigned i=0; i<c->depends.size(); i++) {
+                        depends[i] = depends[i] || c->depends[i];
+                    }
+                }
 
         }; // class constraint
+    public:
+        class sorted_constraints {
+                std::vector <constraint*> list;
+            public:
+                inline void add(constraint *c) {
+                    if (c) _add(c);
+                }
+                inline constraint* operator[](unsigned i) {
+#ifdef DEVELOPMENT_CODE
+                    return list.at(i);
+#else
+                    return list[i];
+#endif
+                }
+                inline const constraint* operator[](unsigned i) const {
+#ifdef DEVELOPMENT_CODE
+                    return list.at(i);
+#else
+                    return list[i];
+#endif
+                }
+                inline size_t size() const {
+                    return list.size();
+                }
+
+                void reverse();
+            private:
+                void _add(constraint *c);
+        };
     public:
         class compare_two_vars : public constraint {
                 unsigned v1;
@@ -88,9 +175,13 @@ class cnstr_model {
                         v1 <c> v2 + d
                     where <c> is a comparison operation.
                  */
-                compare_two_vars(unsigned L, unsigned v1,
+                compare_two_vars(const MEDDLY::domain& D, unsigned v1,
                         comparison c, unsigned v2, int d);
 
+                virtual void build_edge(MEDDLY::dd_edge &r);
+                virtual void show(MEDDLY::output &out) const;
+
+            private:
                 inline bool eval(unsigned val1, unsigned val2) const {
                     int i1 = int(val1);
                     int i2 = int(val2);
@@ -103,6 +194,53 @@ class cnstr_model {
                         case comparison::GT:    return i1 >  (i2 + delta);
                         case comparison::GE:    return i1 >= (i2 + delta);
                         default:                throw "bad comparison";
+                    }
+                }
+
+        };
+    public:
+        class compare_values : public constraint {
+                std::vector <level_value> cmplist;
+            public:
+                /**
+                    Create a constraint that compares variables to values.
+                    If any of the variables equals the corresponding value,
+                    the constraint is satisfied.
+                 */
+                compare_values(const MEDDLY::domain& D);
+
+                /// Add a level, value pair to the constraint.
+                void add_pair(unsigned level, int value);
+
+                virtual void build_edge(MEDDLY::dd_edge &r);
+                virtual void show(MEDDLY::output &out) const;
+        };
+    public:
+        class conjunction : public constraint {
+                sorted_constraints terms;
+            public:
+                conjunction(const MEDDLY::domain& D);
+
+                inline void add_term(constraint* c) {
+                    if (c) {
+                        terms.add(c);
+                        add_dependencies(c);
+                    }
+                }
+
+                virtual void build_edge(MEDDLY::dd_edge &r);
+                virtual void show(MEDDLY::output &out) const;
+        };
+    public:
+        class disjunction : public constraint {
+                sorted_constraints terms;
+            public:
+                disjunction(const MEDDLY::domain& D);
+
+                inline void add_term(constraint* c) {
+                    if (c) {
+                        terms.add(c);
+                        add_dependencies(c);
                     }
                 }
 
@@ -150,7 +288,17 @@ class cnstr_model {
         */
         virtual bool build_model(MEDDLY::output &out) = 0;
 
-        // TBD, more here?
+        /**
+            Build the set of solutions.
+            Combines constraints and maybe display a solution,
+            as dictated by the command line switches.
+
+                @param  out         Output stream
+                @param  mddstats    Show (EV+)MDD stats?
+
+                @return true        If there was at least one solution
+        */
+        bool find_solutions(MEDDLY::output &out, bool mddstats);
 
         /**
             Tear down the model.
@@ -162,26 +310,6 @@ class cnstr_model {
         virtual void destroy_model();
 
     protected:
-        /// Options helper: section name
-        void show_section(std::ostream &out, const char* secname) const;
-
-        /// Options helper: synopsis
-        void show_synopsis(std::ostream &out, const char* arg0,
-                const char* usage) const;
-
-        /// Options helper: show program description
-        void show_description(std::ostream &out, const char* sec, const char* para) const;
-
-        /// Options helper: show a switch and description
-        /// (description lines are automatically split).
-        /// switches should be 10 chars or fewer.
-        ///     @param  out     Output stream
-        ///     @param  sw      Switch name
-        ///     @param  desc    Description
-        ///     @param  def     If true, this is the default option.
-        void show_switch(std::ostream &out, const char* sw, const char* desc,
-                bool def=false) const;
-
         inline void set_domain(MEDDLY::domain* d) {
             MEDDLY_DCASSERT(d);
             MEDDLY_DCASSERT(!D);
@@ -193,7 +321,7 @@ class cnstr_model {
         }
 
         inline void add_constraint(constraint* c) {
-            if (c) constraints.push_back(c);
+            if (c) constraints.add(c);
         }
 
         /**
@@ -211,41 +339,20 @@ class cnstr_model {
         void show_cardinality(MEDDLY::output &out, const MEDDLY::dd_edge &e,
                 bool with_timing=true);
 
-        inline static const char* basename(const char* path) {
-            const char* b = path;
-            for (; *path; path++) {
-                if ('/' == *path) b = path+1;
-            }
-            return b;
-        }
-        inline static const char* copy_next_word(const char* line,
-                char* w, unsigned maxw)
-        {
-            maxw--;
-            unsigned i = 0;
-            bool leading = true;
-            for (;; ++line) {
-                if (*line == 0) {
-                    w[i] = 0;
-                    break;
-                }
-                if (' ' == *line) {
-                    if (leading) continue;
-                    w[i] = 0;
-                    break;
-                }
-                leading = false;
-                w[i] = *line;
-                i++;
-                if (i >= maxw) {
-                    w[i] = 0;
-                    break;
-                }
-            }
-            return w[0] ? line : nullptr;
-        }
+        /**
+            Display a solution.
+            Derived classes should probably override this;
+            the default behavior is to simply dump out the minterm.
+
+                @param  out     Output stream
+                @param  mt      One of the solutions, as a minterm.
+        */
+        virtual void show_solution(MEDDLY::output &out,
+                const MEDDLY::minterm &mt) const;
 
         static void printStats(MEDDLY::output &out, const MEDDLY::forest* F);
+
+        void write_to_file(const MEDDLY::dd_edge &e, const char* outf) const;
 
     protected:  // set defaults for command-line switches
         inline char get_solve_method() const {
@@ -270,23 +377,70 @@ class cnstr_model {
         inline bool approx_cardinality() const {
             return approx;
         }
-
+        inline void set_threshold(unsigned t) {
+            thresh = t;
+        }
 
     private:
-        std::vector <constraint*> constraints;    // model constraints
+        inline void start_iter(MEDDLY::output &out, unsigned ino,
+                unsigned acc, unsigned term) const
+        {
+            if (0==verb) return;
+            if (verb >= 4) {
+                out << "    Iter";
+                out.put(ino, 6);
+                out << ": ";
+                out.put(acc, 6);
+                out << " *= ";
+                out.put(term, 6);
+                out << ": ";
+            } else {
+                if (1==ino)     out << "    ";
+                else            out << ", ";
+                out << ino;
+            }
+            out.flush();
+        }
+        inline void done_iter(MEDDLY::output &out, double sec) const
+        {
+            if (verb < 4) return;
+            out.put(sec, 12, 4);
+            out << " sec";
+            out.put(Fset->getCurrentNumNodes(), 12);
+            out << " nodes";
+            unsigned long mem = Fset->getCurrentMemoryUsed();
+            unsigned units = 0;
+            while (mem >= 1024) {
+                mem /= 1024;
+                ++units;
+            }
+            const char* uletters = " KMGTPEZYabcdefgh";
+            out.put(mem, 5);
+            out << ' ' << uletters[units] << "bytes\n";
+            out.flush();
+        }
+
+        void accumulate(MEDDLY::output &out,
+                std::vector <MEDDLY::dd_edge*> &A) const;
+        void fold(MEDDLY::output &out,
+                std::vector <MEDDLY::dd_edge*> &A) const;
+
+    private:
+        sorted_constraints constraints;    // model constraints
 
         MEDDLY::domain* D;      // domain for the forests
         MEDDLY::forest* Fset;   // boolean forest for constraints + solutions
 
     private:    // various command-line switches
 
+        // should we reverse the constraint order
+        bool reverse;
+
         // how to solve constraints
         char howsolve;
             // 'a': accumulate in depend order
+            // 'd': dry run (don't solve at all)
             // 'f': fold (accumulate in pairs)
-            // 'r': accumulate in reverse depend order
-            // '<': smallest size (#nodes) first
-            // '>': largest size (#nodes) first
 
         // garbage collection
         char garbage;
@@ -299,6 +453,9 @@ class cnstr_model {
             // '0': none
             // '1': pick one and show it
             // 'a': show all solutions
+
+        // generic threshold; used for various solution algorithms
+        unsigned thresh;
 
         // approximate cardinalities
         bool approx;

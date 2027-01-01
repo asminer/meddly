@@ -72,6 +72,8 @@ bool kanban::process_arg(unsigned &i, const char** argv)
 
 void kanban::show_usage(std::ostream &out, const char* arg0)
 {
+    using namespace HELP;
+
     show_synopsis(out, arg0, "[options]");
     show_description(out, "TEST DESCRIPTION", "Generate reachable states for small instances of the Kanban model, enumerate them and compare against an oracle.");
 
