@@ -118,7 +118,12 @@ bool cnstr_model::constraint::deps_equal(const constraint* C) const
 
 void cnstr_model::sorted_constraints::reverse()
 {
-    std::reverse(list.begin(), list.end());
+    unsigned i, j;
+    for (i=0, j=list.size()-1; i < j; ++i, --j) {
+        constraint* t = list[i];
+        list[i] = list[j];
+        list[j] = t;
+    }
 }
 
 // ******************************************************************
